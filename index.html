@@ -1,0 +1,1900 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Color Intercept</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0B0F1A; touch-action: none; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    color: #E8ECF4; user-select: none; -webkit-user-select: none;
+  }
+  canvas { display: block; position: fixed; inset: 0; width: 100%; height: 100%; }
+  #panel { position: fixed; top: 0; right: 0; bottom: 0; background: rgba(5,8,16,.6); border-left: 1.5px solid rgba(232,236,244,.12); }
+  #art { position: fixed; inset: auto; left: 0; top: 0; opacity: 0; filter: drop-shadow(0 8px 22px rgba(0,0,0,.55));
+         transition: left .7s ease, top .7s ease, width .7s ease, height .7s ease, opacity .5s ease; }
+  #art canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #game { will-change: transform; }
+  [hidden] { display: none !important; }
+
+  .screen {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 2.6vh; text-align: center;
+    background: rgba(11, 15, 26, .6); opacity: 0; visibility: hidden; pointer-events: none;
+    transition: opacity .6s ease, visibility 0s linear .6s;
+  }
+  .screen.show { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .6s ease, visibility 0s; }
+  #over { background: rgba(11, 15, 26, .74); }
+
+  h1, h2 { margin: 0; font-weight: 800; letter-spacing: .08em; }
+  h1 {
+    font-size: clamp(32px, 7.5vmin, 92px);
+    background: linear-gradient(90deg, #FF6B6B, #FFE66D, #4ECDC4, #A78BFA);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 0 18px rgba(167, 139, 250, .35));
+    padding: 0 4vw;
+  }
+  h2 { font-size: clamp(28px, 6vmin, 72px); text-shadow: 0 0 22px rgba(232, 236, 244, .35); }
+
+  .btn {
+    font: inherit; font-weight: 800; letter-spacing: .14em; font-size: clamp(18px, 3.2vmin, 32px);
+    color: #E8ECF4; background: rgba(232, 236, 244, .04);
+    border: 2px solid #4ECDC4; border-radius: 999px; padding: .8em 2.4em; cursor: pointer;
+    box-shadow: 0 0 18px rgba(78, 205, 196, .55), inset 0 0 14px rgba(78, 205, 196, .25);
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .btn:hover, .btn:focus-visible {
+    transform: scale(1.07); outline: none;
+    box-shadow: 0 0 32px rgba(78, 205, 196, .9), inset 0 0 18px rgba(78, 205, 196, .35);
+  }
+  .rules { margin: 0; max-width: 90vw; font-size: clamp(13px, 2.1vmin, 19px); opacity: .7; }
+  .keys {
+    position: absolute; bottom: 3vh; left: 0; right: 0; margin: 0;
+    font-size: clamp(13px, 1.9vmin, 18px); opacity: .5; letter-spacing: .04em;
+  }
+  .final { font-size: clamp(44px, 9vmin, 110px); font-weight: 800; line-height: 1;
+           text-shadow: 0 0 30px rgba(232, 236, 244, .45); }
+  .best { font-size: clamp(15px, 2.4vmin, 22px); opacity: .7; }
+  .row { display: flex; gap: 1.6vw; align-items: center; justify-content: center; flex-wrap: wrap; }
+  #langs { display: flex; gap: 4px; }
+  #langs button { font: inherit; font-size: clamp(12px, 1.8vmin, 17px); color: rgba(232,236,244,.7); background: none; border: 1px solid transparent; border-radius: 999px; padding: .3em .9em; cursor: pointer; }
+  #langs button:hover, #langs button:focus-visible { color: #E8ECF4; border-color: rgba(232,236,244,.5); outline: none; }
+  #langs button[aria-pressed="true"] { color: #4ECDC4; border-color: rgba(78,205,196,.7); }
+  .recipes { font-size: clamp(14px, 2.2vmin, 21px); gap: 3vw; }
+  .recipes span { display: inline-flex; align-items: center; gap: .4em; opacity: .9; }
+  .chip { width: 1.5em; height: 1.5em; border-radius: .35em; display: inline-flex; align-items: center; justify-content: center;
+          color: rgba(11,15,26,.62); font-style: normal; font-size: .95em; line-height: 1; }
+  .chip.mix { border-radius: 50%; }
+  #halls { align-items: stretch; gap: 1.4vw; flex-wrap: nowrap; width: min(94vw, 1500px); }
+  .hall { flex: 1 1 0; min-width: 0; padding: 1.5vh 1vw; background: rgba(20,28,48,.85); border: 2px solid rgba(78,205,196,.6); border-radius: 16px; display: flex; flex-direction: column; gap: .8vh; }
+  .hall.locked { border-color: rgba(232,236,244,.16); }
+  .hall.locked b, .hall.locked p { opacity: .55; }
+  .hall b { font-size: clamp(13px, 2.1vmin, 22px); letter-spacing: .06em; }
+  .hall p { margin: 0; font-size: clamp(12px, 1.75vmin, 17px); opacity: .8; }
+  .hall i { font-style: normal; font-size: clamp(12px, 1.75vmin, 17px); color: #FFE14D; opacity: .9; }
+  .pics { display: flex; gap: .4vw; margin-top: auto; }
+  .pic { flex: 1 1 0; min-width: 0; padding: 0; font: inherit; color: rgba(232,236,244,.6); background: none; border: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .pic:disabled { cursor: default; }
+  .pic img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; border: 2px solid rgba(232,236,244,.18); box-sizing: border-box; filter: grayscale(1) brightness(.22); transition: transform .15s ease; }
+  .pic.open img { border-color: #4ECDC4; filter: grayscale(.8) brightness(.5); }
+  .pic.done img { border-color: #D9A441; filter: none; }
+  .pic:not(:disabled):hover img, .pic:focus-visible img { transform: scale(1.12); }
+  .pic:focus-visible { outline: none; }
+  .pic small { font-size: clamp(11px, 1.6vmin, 16px); white-space: nowrap; line-height: 1.3; }
+  @media (max-height: 480px) { #start { gap: 1.4vh; } #start .recipes, #start .rules, #start .keys { display: none; } .hall { padding: 1.5vh 1vw; } .hall p { font-size: 11px; } }
+  .pic.done small { color: #FFE14D; } .pic.open small { color: #4ECDC4; }
+  .shot { max-height: 40vh; max-width: 70vw; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+  .btn.small { font-size: clamp(14px, 2.1vmin, 20px); padding: .7em 1.6em; border-color: rgba(232,236,244,.5); box-shadow: none; }
+  #pick { background: linear-gradient(rgba(11,15,26,.85), rgba(11,15,26,0) 20%, rgba(11,15,26,0) 55%, rgba(11,15,26,.85) 75%); justify-content: flex-start; padding: 2.4vh 0 3vh; box-sizing: border-box; gap: 1vh; }
+  #pick #pickInfo { margin-top: auto; opacity: .95; }
+  .next { margin: 0; font-weight: 800; font-size: clamp(17px, 3.1vmin, 34px); color: #4ECDC4; text-shadow: 0 0 18px rgba(78,205,196,.5); }
+  #cards { align-items: stretch; }
+  #pick h2 { font-size: clamp(24px, 5vmin, 60px); }
+  .stars { font-size: clamp(26px, 5vmin, 54px); color: #FFE14D; letter-spacing: .12em; line-height: 1; text-shadow: 0 0 18px rgba(255,225,77,.6); }
+  .stars i { color: rgba(232,236,244,.25); font-style: normal; text-shadow: none; }
+  .card { font: inherit; color: #E8ECF4; width: clamp(180px, 23vw, 330px); min-height: 19vh; padding: 1.4vh 1.2vw; cursor: pointer;
+          background: rgba(20,28,48,.92); border: 2px solid rgba(78,205,196,.75); border-radius: 18px; box-shadow: 0 0 16px rgba(78,205,196,.28); display: flex; flex-direction: column; align-items: center; transition: transform .15s ease, border-color .15s ease; }
+  .card:hover, .card:focus-visible { transform: translateY(-6px); border-color: #FFE14D; outline: none; }
+  .card b { display: block; font-size: clamp(16px, 2.6vmin, 26px); margin: .35em 0 .25em; }
+  .card em { font-style: normal; font-size: clamp(26px, 4.6vmin, 46px); line-height: 1; }
+  .card small { font-size: clamp(13px, 1.9vmin, 18px); opacity: .8; }
+  .card u { margin-top: auto; text-decoration: none; font-weight: 800; letter-spacing: .08em; font-size: clamp(13px, 1.9vmin, 18px); color: #0B0F1A; background: #4ECDC4; border-radius: 999px; padding: .3em 1em; white-space: nowrap; }
+  #savePick, #museumPick, #noHelp { font-size: clamp(12px, 1.6vmin, 16px); padding: .45em 1.3em; opacity: .75; }
+  .record { font-size: clamp(14px, 2.2vmin, 20px); font-weight: 800; letter-spacing: .12em;
+            color: #FFE66D; text-shadow: 0 0 14px rgba(255, 230, 109, .7); }
+</style>
+<style>
+  /* ===== ТЕЛЕФОН ===== */
+  :root { --top: 0px; --bot: 0px; }
+  html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+  button { touch-action: manipulation; }
+  #probe { position: fixed; visibility: hidden; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  #art { filter: none; transition: left 1.1s ease, top .7s ease, width .7s ease, height .7s ease, opacity .5s ease; }
+  .screen { justify-content: flex-start; gap: 14px; box-sizing: border-box; padding: calc(var(--top) + 22px) 16px calc(var(--bot) + 22px); overflow-y: auto; touch-action: pan-y; }
+  .screen > :first-child { margin-top: auto; } .screen > :last-child { margin-bottom: auto; }
+  h1 { font-size: clamp(30px, 10.4vw, 64px); line-height: 1.1; padding: 0; }
+  h2 { font-size: clamp(24px, 7.4vw, 46px); line-height: 1.15; }
+  .btn { font-size: 20px; padding: .75em 2em; min-height: 52px; }
+  .btn:hover { transform: none; } .btn:active, .card:active { transform: scale(.96); }
+  .btn.small { font-size: 15px; padding: .6em 1.4em; min-height: 44px; }
+  .row { gap: 10px; }
+  #langs button { font-size: 15px; min-height: 40px; padding: 0 14px; }
+  .recipes { font-size: 17px; gap: 10px 16px; }
+  .rules { font-size: 15px; line-height: 1.4; opacity: .85; max-width: 34em; }
+  .keys { position: static; font-size: 12px; }
+  #halls { flex-direction: column; width: 100%; max-width: 520px; gap: 10px; }
+  .hall { flex: none; padding: 12px; gap: 6px; }
+  .hall b { font-size: 16px; } .hall p, .hall i { font-size: 14px; }
+  .pics { gap: 8px; margin-top: 4px; } .pic small { font-size: 12px; }
+  #start .recipes, #start .rules, #start .keys { display: flex; } #start .rules, #start .keys { display: block; }
+  #pick { gap: 8px; padding-left: 14px; padding-right: 14px; padding-top: calc(var(--top) + 14px); padding-bottom: calc(var(--bot) + 14px); background: linear-gradient(rgba(11,15,26,.85), rgba(11,15,26,0) 22%, rgba(11,15,26,0) 45%, rgba(11,15,26,.9) 60%); }
+  #pick > :first-child { margin-top: 0; } #pick > :last-child { margin-bottom: 0; }
+  #pick h2 { font-size: clamp(20px, 6vw, 38px); } .stars { font-size: 30px; }
+  #pick #pickInfo { padding-top: max(30vh, 170px); font-size: 13px; }
+  .next { font-size: 17px; line-height: 1.3; }
+  #cards { width: 100%; max-width: 520px; flex-direction: column; gap: 8px; flex-wrap: nowrap; }
+  .card { width: 100%; min-height: 62px; box-sizing: border-box; padding: 8px 14px; display: grid; grid-template-columns: 44px 1fr; column-gap: 10px; align-content: center; justify-items: start; text-align: left; }
+  .card:hover { transform: none; border-color: rgba(78,205,196,.75); }
+  .card em { grid-row: 1 / 3; font-size: 32px; align-self: center; justify-self: center; } .card b { font-size: 17px; margin: 0; } .card small { font-size: 14px; line-height: 1.25; } .card u { display: none; }
+  #museumPick, #noHelp { font-size: 14px; padding: .6em 1.2em; opacity: .9; }
+  #savePick, #saveOver { display: none; }
+  .final { font-size: 64px; } .best { font-size: 15px; line-height: 1.4; } .shot { max-width: 88vw; max-height: 34vh; }
+  #pauseBtn { position: fixed; left: 10px; top: calc(var(--top) + 6px); width: 40px; height: 40px; padding: 0; border: 0; border-radius: 12px; background: rgba(232,236,244,.1); color: #E8ECF4; font: 800 15px/40px system-ui, sans-serif; letter-spacing: 1px; }
+  #power { position: fixed; right: 14px; bottom: calc(var(--bot) + 12px); width: 76px; height: 76px; padding: 0; border-radius: 50%; border: 3px solid var(--hex, #FFE14D); background: rgba(11,15,26,.88); color: #E8ECF4; font: 800 10px/1.1 system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; box-shadow: 0 0 20px var(--hex, #FFE14D); animation: beat 1s ease-in-out infinite; }
+  #power em { font-style: normal; font-size: 30px; line-height: 1; }
+  @keyframes beat { 50% { transform: scale(1.08); } }
+  body:not(.playing) #pauseBtn, body:not(.playing) #power { display: none !important; }
+  #rest { background: rgba(11,15,26,.82); }
+  @media (max-height: 640px) { #power { width: 66px; height: 66px; bottom: calc(var(--bot) + 8px); } #power em { font-size: 25px; } }
+  @media (max-height: 740px) {          /* невысокий экран: картина и карточки помещаются без прокрутки */
+    #pick { gap: 6px; padding-top: calc(var(--top) + 8px); padding-bottom: calc(var(--bot) + 8px); }
+    #pick h2 { font-size: 19px; } #pick .stars { font-size: 22px; } #pick #pickInfo { padding-top: 21vh; font-size: 12px; } .next { font-size: 14px; }
+    #cards { gap: 6px; } .card { min-height: 48px; padding: 5px 10px; grid-template-columns: 34px 1fr; } .card em { font-size: 25px; } .card b { font-size: 15px; } .card small { font-size: 12px; }
+    #museumPick, #noHelp { font-size: 12px; min-height: 40px; padding: .5em .9em; letter-spacing: .05em; } #pick > .row { gap: 6px; }
+  }
+  /* ===== ИНСТРУКЦИЯ И ПОДСКАЗКИ ===== */
+  #guideBtn { border-color: #FFE14D; box-shadow: 0 0 14px rgba(255,225,77,.35); }
+  #guide { background: #0B0F1A; padding: 0; gap: 0; justify-content: flex-start; align-items: stretch; text-align: left; }
+  #guide > * { margin: 0 auto !important; width: 100%; max-width: 560px; box-sizing: border-box; }
+  #guide .bar { position: sticky; top: 0; z-index: 2; background: #0B0F1A; padding: calc(var(--top) + 10px) 16px 10px; display: grid; grid-template-columns: 1fr 44px; align-items: center; gap: 8px; box-shadow: 0 6px 14px #0B0F1A; }
+  #guide h2 { font-size: 24px; text-shadow: none; }
+  .x, #pickHelp { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(232,236,244,.12); color: #E8ECF4; font: 800 18px/44px system-ui, sans-serif; cursor: pointer; }
+  .tabs { grid-column: 1 / 3; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .tabs button { min-height: 44px; border: 0; border-radius: 12px; font: 700 16px system-ui, sans-serif; color: #E8ECF4; background: rgba(232,236,244,.1); cursor: pointer; }
+  .tabs button[aria-pressed="true"] { background: #4ECDC4; color: #0B0F1A; }
+  #guide .page { padding: 10px 16px calc(var(--bot) + 28px); display: flex; flex-direction: column; gap: 12px; }
+  #guide section { border-radius: 16px; padding: 14px 16px; background: #18223A; border: 1.5px solid var(--hex); }
+  @supports (color: color-mix(in srgb, red, blue)) { #guide section { background: color-mix(in srgb, var(--hex) 15%, #121A2C); border-color: color-mix(in srgb, var(--hex) 55%, transparent); } }
+  #guide h3 { margin: 0 0 8px; font-size: 19px; color: var(--hex); }
+  #guide section p { margin: 8px 0 0; font-size: 16px; line-height: 1.4; }
+  #guide h4 { margin: 12px 0 0; font-size: 19px; } .note { margin: -8px 0 0; font-size: 15px; opacity: .8; line-height: 1.35; }
+  .mixes { display: flex; flex-wrap: wrap; gap: 10px 20px; font-size: 19px; align-items: center; } .mixrow { display: inline-flex; align-items: center; gap: 5px; } .mixrow b { margin: 0 3px; }
+  .heart { color: #5BE37D; font-size: 34px; line-height: 1; } .heart::after { content: ''; width: 130px; height: 12px; border-radius: 6px; background: linear-gradient(90deg, #5BE37D 70%, rgba(232,236,244,.18) 70%); margin-left: -8px; }
+  .mult b { font-size: 25px; color: #FFE66D; } .rate { display: grid; gap: 6px; font-size: 16px; } .rate span { display: grid; grid-template-columns: 84px 1fr; align-items: center; } .rate b { color: #FFE14D; font-size: 22px; }
+  .parts { display: flex; gap: 4px; } .parts i { flex: 1; height: 9px; border-radius: 3px; background: #4ECDC4; } .parts .no { opacity: .22; }
+  .scene { position: relative; height: 92px; border-radius: 12px; background: rgba(8,12,22,.6); overflow: hidden; }
+  .brush { position: absolute; left: 50%; bottom: 14px; width: 92px; height: 14px; margin-left: -46px; border-radius: 7px; background: #E8ECF4; box-shadow: 0 0 14px rgba(232,236,244,.7); animation: slide 2.4s ease-in-out infinite; }
+  .fall { position: absolute; left: 64%; top: 0; font-size: 22px; animation: fall 2.4s ease-in infinite; }
+  @keyframes slide { 0%, 15% { transform: translateX(-60px); } 55%, 100% { transform: translateX(50px); } }
+  @keyframes fall { 0% { transform: translateY(-34px); } 68% { transform: translateY(34px); opacity: 1; } 76%, 100% { transform: translateY(38px); opacity: 0; } }
+  .line { display: grid; grid-template-columns: 54px 1fr; gap: 12px; align-items: center; border-radius: 14px; padding: 10px 12px; background: #121A2C; }
+  .line > em, .demo em { font-style: normal; width: 50px; height: 50px; border-radius: 50%; border: 2.5px solid var(--hex); display: flex; align-items: center; justify-content: center; font-size: 25px; background: rgba(11,15,26,.8); box-shadow: 0 0 10px var(--hex); }
+  .line b { display: block; font-size: 16px; } .line u { text-decoration: none; font-size: 13px; font-weight: 700; color: #0B0F1A; background: var(--hex); border-radius: 99px; padding: 2px 8px; margin-left: 6px; white-space: nowrap; }
+  .line small { font-size: 15px; line-height: 1.35; opacity: .92; } .from { display: flex; align-items: center; gap: 6px; font-size: 14px; opacity: .85; margin-top: 2px; } .from i { width: 12px; height: 12px; border-radius: 50%; }
+  .demo { display: flex; justify-content: center; } .demo em { width: 68px; height: 68px; font-size: 34px; animation: beat 1s ease-in-out infinite; }
+  #guide .got { align-self: center; margin-top: 10px; }
+  #pickHelp { position: fixed; right: 10px; top: calc(var(--top) + 8px); background: #FFE14D; color: #0B0F1A; font-size: 22px; } #pick h2 { padding: 0 46px; }
+  #learn { background: rgba(11,15,26,.88); justify-content: center; } #learn .demo em { width: 104px; height: 104px; font-size: 52px; border-width: 4px; }
+  #learn h2 { font-size: 26px; } #learn .name { margin: 0; font-size: 24px; font-weight: 800; color: var(--hex); } #learn .what { margin: 0; font-size: 19px; font-weight: 600; max-width: 18em; line-height: 1.3; }
+  #powerTip { position: fixed; right: 100px; bottom: calc(var(--bot) + 20px); max-width: min(52vw, 240px); padding: 9px 13px; border-radius: 14px; background: #E8ECF4; color: #0B0F1A; font: 700 14px/1.3 system-ui, sans-serif; pointer-events: none; }
+  #powerTip::after { content: ''; position: absolute; right: -7px; top: 50%; margin-top: -8px; border: 8px solid transparent; border-right: 0; border-left-color: #E8ECF4; }
+  body:not(.playing) #powerTip { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { .brush, .fall, .demo em { animation: none; } }
+  #turn { display: none; position: fixed; inset: 0; z-index: 9; background: #0B0F1A; align-items: center; justify-content: center; font: 800 22px system-ui, sans-serif; }
+  @media (orientation: landscape) and (max-height: 480px) { #turn { display: flex; } }
+  #savePick, #saveOver { display: none !important; }   /* в приложении сохранить файл нельзя */
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div id="panel" hidden></div>
+<div id="art"></div>
+<canvas id="game"></canvas>
+<div id="probe"></div>
+<div id="turn"><span data-t>Turn your phone upright</span></div>
+<button id="pauseBtn" type="button" aria-label="Pause">❚❚</button>
+<button id="power" type="button" hidden><em></em><span></span></button>
+<div id="powerTip" hidden></div>
+
+<div id="start" class="screen show">
+  <h1>COLOR INTERCEPT</h1>
+  <button id="play" class="btn" type="button">PLAY</button>
+  <button id="guideBtn" class="btn small" type="button" data-t>HOW TO PLAY</button>
+  <div id="langs" role="group" aria-label="Language"><button type="button" data-lang="en">English</button><button type="button" data-lang="uk">Українська</button><button type="button" data-lang="ru">Русский</button></div>
+  <div class="row recipes">
+    <span><i class="chip" style="background:#FF5A5F">●</i>+<i class="chip" style="background:#FFE14D">▲</i>=<i class="chip mix" style="background:#FF9B3D"></i></span>
+    <span><i class="chip" style="background:#FFE14D">▲</i>+<i class="chip" style="background:#3F8CFF">■</i>=<i class="chip mix" style="background:#46D07A"></i></span>
+    <span><i class="chip" style="background:#FF5A5F">●</i>+<i class="chip" style="background:#3F8CFF">■</i>=<i class="chip mix" style="background:#A066FF"></i></span>
+  </div>
+  <p class="rules"><span data-t>Catch the paints that mix into the color in the circle.</span><br><span data-t>Every color you mix paints a part of your picture. New colors and powers open as you go.</span></p>
+  <div id="halls" class="row"></div>
+  <p class="keys"><span data-t>Paintings: The Metropolitan Museum of Art, Open Access (CC0)</span></p>
+</div>
+
+<div id="pick" class="screen">
+  <h2 id="pickName"></h2>
+  <div id="pickStars" class="stars"></div>
+  <p id="pickInfo" class="rules"></p>
+  <p id="pickNext" class="next"></p>
+  <div id="cards" class="row"></div>
+  <div class="row"><button id="noHelp" class="btn small" type="button" data-t>NO HELP: +100 POINTS</button><button id="savePick" class="btn small" type="button" data-t>SAVE PICTURE</button><button id="museumPick" class="btn small" type="button" data-t>MUSEUM</button></div>
+  <button id="pickHelp" type="button" aria-label="Help">?</button>
+</div>
+
+<div id="over" class="screen">
+  <h2 data-t>GAME OVER</h2>
+  <div id="final" class="final">0</div>
+  <div id="record" class="record" hidden data-t>NEW RECORD!</div>
+  <div id="best" class="best">Best score: 0</div>
+  <img id="shot" class="shot" alt="Your last picture">
+  <div class="row">
+    <button id="again" class="btn" type="button" data-t>TRY AGAIN</button>
+    <button id="plain" class="btn small" type="button"></button>
+    <button id="saveOver" class="btn small" type="button" data-t>SAVE PICTURE</button>
+    <button id="museumOver" class="btn small" type="button" data-t>MUSEUM</button>
+  </div>
+</div>
+
+<div id="rest" class="screen">
+  <h2 data-t>PAUSED</h2>
+  <button id="goOn" class="btn" type="button" data-t>CONTINUE</button>
+  <button id="guideRest" class="btn small" type="button" data-t>HOW TO PLAY</button>
+  <button id="soundBtn" class="btn small" type="button"></button>
+  <button id="museumRest" class="btn small" type="button" data-t>MUSEUM</button>
+</div>
+
+<div id="learn" class="screen">
+  <h2 data-t>Your first power!</h2>
+  <div class="demo"><em id="learnIcon"></em></div>
+  <p class="name" id="learnName"></p>
+  <p class="what" id="learnWhat"></p>
+  <p class="rules" data-t>This button lights up at the bottom right when a power is ready. Tap it any time.</p>
+  <button id="learnGo" class="btn" type="button" data-t>TURN IT ON</button>
+</div>
+
+<div id="guide" class="screen"></div>
+
+<!-- v= меняется при каждом обновлении: телефон сразу берёт новые файлы, а не сохранённые -->
+<script src="js/device.js"></script>
+<script src="js/art-data.js"></script>
+<script src="js/words-uk.js"></script>
+<script src="js/words.js"></script>
+<script src="js/palette.js"></script>
+<script src="js/catalog.js"></script>
+<script src="js/halls.js"></script>
+<script src="js/pictures.js"></script>
+<script src="js/frame.js"></script>
+<script src="js/painting.js"></script>
+<script src="js/upgrades.js"></script>
+<script src="js/boosts.js"></script>
+<script src="js/museum.js"></script>
+<script src="js/guide.js"></script>
+<script>
+(() => {
+'use strict';
+
+/* ================== КОНСТАНТЫ ================== */
+const t_ = CI.words.t;                  // надпись на выбранном языке
+const { TARGETS, PRIMARY, PRIMARY_NAMES, WILD, symbol } = CI.palette;
+const UP = CI.upgrades.level;          // помощь на эту картину
+const BOOST = CI.boosts;
+const WILD_HEX = '#FFFFFF';
+const BLOCK_HEX = PRIMARY.concat(WILD_HEX);  // красный, жёлтый, синий, «звезда» — подходит к любому рецепту
+const NEUTRAL = '#E8ECF4';
+const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+const TAU = Math.PI * 2;
+const HP_MAX = 100;
+const HP_DONE = 2;           // цвет смешан
+const HP_PICTURE = 10;       // картина закончена
+const HP_STEP = 2;           // с каждой картиной зала ошибка стоит дороже; сама цена — в правилах зала
+const MULT_COLORS = ['#E8ECF4', '#E8ECF4', '#E8ECF4', '#FFE66D', '#FF9F43']; // ×2 белый, ×3 жёлтый, ×4 оранжевый
+const HP_GREEN = [91, 227, 125], HP_YELLOW = [255, 210, 63], HP_RED = [255, 77, 94];
+const MAX_PIXELS = 2.4e6;         // предел внутреннего разрешения холста
+const SPEED_REF_H = 600;          // px/s из формул заданы для экрана высотой 600 px и масштабируются
+const MUTE_KEY = 'colorIntercept.muted.v1';
+const FPS_KEY = 'colorIntercept.fps.v1';
+const MULT_LABELS = ['', '', '×2', '×3', '×4'];
+const DASH = [7, 9];
+const NO_DASH = [];
+
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const rand = (a, b) => a + Math.random() * (b - a);
+
+/* localStorage может быть недоступен (инкогнито, file:// в некоторых браузерах) */
+const store = {
+  get(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { window.localStorage.setItem(k, String(v)); } catch (e) { /* без сохранения */ } }
+};
+
+/* ================== DOM ================== */
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const startScreen = document.getElementById('start');
+const overScreen = document.getElementById('over');
+const playBtn = document.getElementById('play');
+const againBtn = document.getElementById('again');
+const finalEl = document.getElementById('final');
+const bestEl = document.getElementById('best');
+const recordEl = document.getElementById('record');
+const pickScreen = document.getElementById('pick');
+const cardsEl = document.getElementById('cards');
+const shotEl = document.getElementById('shot');
+const hallsEl = document.getElementById('halls'), langsEl = document.getElementById('langs');
+
+/* ================== РАЗМЕТКА ================== */
+let W = 1, H = 1, DPR = 1, sized = false;
+const L = {
+  S: 40, indR: 50, indX: 0, indY: 0, labelY: 0,
+  platW: 100, platH: 20, platY: 0, margin: 20,
+  F: 1, px: 0, pw: 1,                  // ширина поля; левый край и ширина полосы здоровья
+  top: 0, cx: 0, row: 0,               // низ верхней строки, середина поля, высота первой строки
+  small: 12, hud: 40, hint: 20,
+  fSmall: '', fHud: '', fHint: '', fBig: '', fMult: '', fFloat: ''
+};
+const bg = document.getElementById('bg');        // фон и картина — отдельные слои: их не надо перерисовывать каждый кадр
+const artEl = document.getElementById('art'), panelEl = document.getElementById('panel');
+let artShown = null;
+const bgc = bg.getContext('2d');
+let vignette = null;
+
+function computeLayout() {
+  const safe = CI.telegram.safe();                  // вырез экрана
+  document.documentElement.style.setProperty('--top', safe.top + 'px'); document.documentElement.style.setProperty('--bot', safe.bottom + 'px');
+  L.F = W; L.cx = W / 2;
+  L.S = clamp(Math.min(W * 0.125, H * 0.075), 28, 84);
+  L.margin = Math.round(clamp(W * 0.035, 10, 24));
+  L.small = Math.round(clamp(W * 0.035, 12, 20));
+  L.hint = Math.round(clamp(W * 0.046, 15, 28));
+  L.hud = Math.round(clamp(W * 0.068, 22, 40));
+  L.row = safe.top + 26;                            // середина первой строки: пауза, очки, здоровье
+  L.px = W * 0.5; L.pw = W - L.margin - L.px;
+  L.indR = clamp(H * 0.037, 20, 42);
+  L.indX = L.margin + L.indR * 1.42;
+  L.indY = safe.top + 50 + L.indR * 1.42;
+  L.top = Math.round(L.indY + L.indR * 1.42 + 16);
+  L.platW = Math.min(Math.max(Math.min(W * 0.26, H * 0.2), L.S * 2.1) * (1 + 0.15 * UP.wide), W * 0.6);
+  L.platH = clamp(H * 0.026, 14, 28);
+  L.platY = H - safe.bottom - clamp(H * 0.165, 92, 150);   // под кистью остаётся место для пальца
+  L.fSmall = '600 ' + L.small + 'px ' + FONT;
+  L.fHud = '800 ' + L.hud + 'px ' + FONT;
+  L.fHint = '700 ' + L.hint + 'px ' + FONT;
+  L.fBig = '800 ' + Math.round(L.hint * 1.4) + 'px ' + FONT;
+  L.fMult = '800 ' + Math.round(L.platH * 1.5) + 'px ' + FONT;
+  L.fFloat = '800 ' + Math.round(L.S * 0.42) + 'px ' + FONT;
+}
+/* Путь капли короче, чем на компьютере, поэтому скорость берётся от длины пути: времени на реакцию столько же */
+function fallSpeed() { return D.effSpeed * (L.platY - L.top) / (SPEED_REF_H * 0.865); }
+
+function bakeBackground() {
+  bg.width = canvas.width; bg.height = canvas.height;
+  bgc.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const g = bgc.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#0B0F1A'); g.addColorStop(1, '#131A2B');
+  bgc.fillStyle = g; bgc.fillRect(0, 0, W, H);
+  const step = Math.max(28, Math.round(Math.min(W, H) / 16));
+  bgc.strokeStyle = 'rgba(232,236,244,0.04)'; bgc.lineWidth = 1;
+  bgc.beginPath();
+  for (let x = (W / 2) % step; x < W; x += step) { const px = Math.round(x) + 0.5; bgc.moveTo(px, 0); bgc.lineTo(px, H); }
+  for (let y = H % step; y < H; y += step) { const py = Math.round(y) + 0.5; bgc.moveTo(0, py); bgc.lineTo(W, py); }
+  bgc.stroke();
+  vignette = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.hypot(W, H) * 0.55);
+  vignette.addColorStop(0, 'rgba(255,40,60,0)');
+  vignette.addColorStop(1, 'rgba(255,40,60,0.62)');
+}
+
+/* ================== СПРАЙТЫ: свечение рисуется один раз, в кадре — только drawImage ================== */
+const blockSpr = [], indSpr = [];
+let blockSprSize = 1, indHalf = 1;
+const platGlowCache = new Map();   // свечение платформы — по одному спрайту на краску
+const glowSprCache = new Map();    // мягкая вспышка над платформой — по цвету
+function rrc(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+function spriteCanvas(wCss, hCss) {
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.ceil(wCss * DPR));
+  c.height = Math.max(1, Math.ceil(hCss * DPR));
+  c.getContext('2d').setTransform(c.width / wCss, 0, 0, c.height / hCss, 0, 0);
+  return c;
+}
+function buildSprites() {
+  platGlowCache.clear(); glowSprCache.clear();
+  // блоки: заливка + свечение + блик
+  const S = L.S, pad = Math.ceil(S * 0.5);
+  blockSprSize = S + pad * 2;
+  for (let i = 0; i < BLOCK_HEX.length; i++) {
+    const c = spriteCanvas(blockSprSize, blockSprSize), x = c.getContext('2d');
+    x.shadowColor = BLOCK_HEX[i]; x.shadowBlur = S * 0.4; x.fillStyle = BLOCK_HEX[i];
+    if (i === WILD) {
+      const g = x.createLinearGradient(pad, pad, pad + S, pad + S);
+      PRIMARY.forEach((h, k) => g.addColorStop(k / 2, h)); x.fillStyle = g;
+    }
+    rrc(x, pad, pad, S, S, S * 0.2); x.fill();
+    x.shadowBlur = 0;
+    x.strokeStyle = 'rgba(11,15,26,0.55)'; x.lineWidth = Math.max(1.5, S * 0.05); x.stroke();   // тёмный контур отделяет блок от картины
+    x.fillStyle = 'rgba(11,15,26,0.6)'; symbol(x, i, pad + S / 2, pad + S * 0.54, S * 0.24);
+    x.fillStyle = 'rgba(255,255,255,0.6)';
+    x.beginPath(); x.ellipse(pad + S * 0.3, pad + S * 0.24, S * 0.12, S * 0.07, -0.5, 0, TAU); x.fill();
+    blockSpr[i] = c;
+  }
+  // индикатор: светящееся кольцо + заливка + блик
+  const R = L.indR;
+  indHalf = Math.ceil(R * 2);
+  for (let i = 0; i < TARGETS.length; i++) {
+    const c = spriteCanvas(indHalf * 2, indHalf * 2), x = c.getContext('2d'), m = indHalf;
+    x.shadowColor = TARGETS[i].hex; x.shadowBlur = R * 0.7;
+    x.strokeStyle = TARGETS[i].hex; x.lineWidth = R * 0.04;
+    x.fillStyle = TARGETS[i].hex;
+    x.beginPath(); x.arc(m, m, R * 0.86, 0, TAU); x.fill();
+    x.shadowBlur = 0; x.fillStyle = 'rgba(255,255,255,0.35)';
+    x.beginPath(); x.ellipse(m - R * 0.32, m - R * 0.4, R * 0.24, R * 0.12, -0.6, 0, TAU); x.fill();
+    indSpr[i] = c;
+  }
+  // всё, что раньше создавалось «при первом использовании» посреди игры, готовим сразу
+  for (let i = 0; i < ALL_PAINTS.length; i++) {
+    platGlow(ALL_PAINTS[i]);
+    unitGrad(pctx, ALL_PAINTS[i]); unitGrad(dctx, ALL_PAINTS[i].desat);
+  }
+  for (let i = 2; i < MULT_COLORS.length; i++) glowSpr(MULT_COLORS[i]);
+}
+function platGlow(paint) {
+  let g = platGlowCache.get(paint);
+  if (g) return g;
+  const w = L.platW, h = L.platH, pad = Math.ceil(h * 1.6);
+  const c = spriteCanvas(w + pad * 2, h + pad * 2), x = c.getContext('2d');
+  x.shadowColor = paint.glow; x.shadowBlur = h * 1.2; x.fillStyle = paint.solid;
+  capsule(x, pad, pad, w, h); x.fill();
+  g = { cv: c, pad };
+  platGlowCache.set(paint, g);
+  return g;
+}
+function glowSpr(col) {
+  let c = glowSprCache.get(col);
+  if (c) return c;
+  const r = L.S * 1.6;
+  c = spriteCanvas(r * 2, r * 2);
+  const x = c.getContext('2d'), g = x.createRadialGradient(r, r, 0, r, r, r);
+  g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = g; x.fillRect(0, 0, r * 2, r * 2);
+  glowSprCache.set(col, c);
+  return c;
+}
+
+function resize() {
+  const oldW = W, oldH = H;
+  W = Math.max(1, window.innerWidth);
+  H = Math.max(1, window.innerHeight);
+  DPR = Math.min(window.devicePixelRatio || 1, 2, Math.max(0.75, Math.sqrt(MAX_PIXELS / (W * H))));   // на огромных экранах важнее плавность
+  canvas.width = Math.round(W * DPR);
+  canvas.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  computeLayout();
+  bakeBackground();
+  buildSprites();
+  paintDirty = true;
+  if (sized) {
+    const sx = W / oldW, sy = H / oldH;
+    platX *= sx; targetX *= sx; if (lastTargetX >= 0) lastTargetX *= sx;
+    for (let i = 0; i < blocks.length; i++) { const b = blocks[i]; if (b.a) { b.x *= sx; b.x0 *= sx; b.home *= sx; b.y *= sy; } }
+  } else {
+    platX = targetX = L.F / 2;
+  }
+  sized = true;
+  clampTarget(); platX = clamp(platX, L.platW / 2, L.F - L.platW / 2);
+  artMode = '';
+}
+
+/* ================== ПУЛЫ ОБЪЕКТОВ ================== */
+const blocks = [];
+for (let i = 0; i < 48; i++) blocks.push({ a: false, x: 0, y: 0, c: 0, age: 0, passed: false, exempt: false, ambient: false, x0: 0, home: 0, pull: false, sway: 0, ph: 0, order: 0 });
+const parts = [];
+const MAX_PARTS = 80;    // не больше 80 активных частиц; при переполнении заменяются самые старые
+for (let i = 0; i < MAX_PARTS; i++) parts.push({ a: false, x: 0, y: 0, vx: 0, vy: 0, r: 0, t: 0, max: 0.3, col: NEUTRAL });
+const drips = [];        // капли, стекающие с нижнего края платформы
+for (let i = 0; i < 16; i++) drips.push({ a: false, x: 0, y: 0, dx: 0, vy: 0, r: 0, t: 0, hang: 0, col: NEUTRAL });
+const ghosts = [];       // след при быстром движении
+for (let i = 0; i < 4; i++) ghosts.push({ a: false, x: 0, w: 0, h: 0, t: 0, col: NEUTRAL });
+const meltDrops = [];    // стекание краски при смерти
+for (let i = 0; i < 90; i++) meltDrops.push({ a: false, x: 0, y: 0, vy: 0, r: 0, col: NEUTRAL });
+const rings = [];
+for (let i = 0; i < 12; i++) rings.push({ a: false, x: 0, y: 0, t: 0, max: 0.25 });
+const floats = [];
+for (let i = 0; i < 12; i++) floats.push({ a: false, x: 0, y: 0, t: 0, max: 0.7, s: '' });
+
+function freeOf(pool) { for (let i = 0; i < pool.length; i++) if (!pool[i].a) return pool[i]; return null; }
+function clearPool(pool) { for (let i = 0; i < pool.length; i++) pool[i].a = false; }
+
+function oldestPart() {                    // меньше всего осталось жить — значит, самая старая
+  let o = parts[0];
+  for (let i = 1; i < parts.length; i++) if (parts[i].t < o.t) o = parts[i];
+  return o;
+}
+function activeParts() { let n = 0; for (let i = 0; i < parts.length; i++) if (parts[i].a) n++; return n; }
+function burst(x, y, col, n) {             // капли летят вверх и в стороны, гаснут за 0.3 с
+  for (let k = 0; k < n; k++) {
+    const p = freeOf(parts) || oldestPart();
+    const ang = -Math.PI / 2 + ((k + 0.5) / n - 0.5) * 2.5 + rand(-0.15, 0.15);
+    const sp = rand(0.6, 1.05) * L.S * 4.5;
+    p.a = true; p.x = x; p.y = y; p.col = col;
+    p.vx = Math.cos(ang) * sp; p.vy = Math.sin(ang) * sp;
+    p.r = rand(0.07, 0.13) * L.S; p.max = 0.3; p.t = p.max;
+  }
+}
+function ring(x, y) { const r = freeOf(rings); if (!r) return; r.a = true; r.x = x; r.y = y; r.max = 0.25; r.t = r.max; }
+function floatText(s, x, y) { const f = freeOf(floats); if (!f) return; f.a = true; f.s = s; f.x = x; f.y = y; f.max = 0.7; f.t = f.max; }
+
+/* ================== ЗВУК (Web Audio) ================== */
+let ac = null, master = null, noiseBuf = null, nextBeat = 0, beatN = 0;
+let muted = store.get(MUTE_KEY) === '1';
+const VOL = 0.7;
+
+function unlockAudio() {
+  if (ac) {
+    if (ac.state === 'suspended') { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); }
+    return;
+  }
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  try {
+    ac = new AC();
+    master = ac.createGain();
+    master.gain.value = muted ? 0 : VOL;
+    master.connect(ac.destination);
+    const len = Math.floor(ac.sampleRate * 0.3);
+    noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    if (ac.state === 'suspended') { const p = ac.resume(); if (p && p.catch) p.catch(() => {}); }
+  } catch (e) { ac = null; }
+}
+function canPlay() { return !!ac && !muted && ac.state === 'running'; }
+
+/* Учёт узлов: +N при создании, −N при disconnect после окончания звука */
+let audioNodes = 0;
+function releaseNodes() {                    // общий обработчик onended — без замыканий на каждый звук
+  const n = this.__nodes;
+  for (let i = 0; i < n.length; i++) { try { n[i].disconnect(); } catch (e) { /* уже отключён */ } }
+  audioNodes -= n.length;
+  this.onended = null; this.__nodes = null;
+}
+
+/* Ограничитель: не больше 3 звуковых событий за 100 мс, лишние пропускаются */
+const sfxTimes = [-1e9, -1e9, -1e9];
+let sfxHead = 0;
+function sfxAllowed() {
+  const now = performance.now();
+  if (now - sfxTimes[sfxHead] < 100) return false;   // самое старое из 3 последних ещё в окне 100 мс
+  sfxTimes[sfxHead] = now; sfxHead = (sfxHead + 1) % 3;
+  return true;
+}
+
+function tone(type, f0, f1, dur, vol, when) {
+  if (!canPlay()) return;
+  try {
+    const t = when || ac.currentTime;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
+    g.gain.setValueAtTime(vol, t + dur * 0.55);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.03);
+    o.connect(g); g.connect(master);
+    o.__nodes = [o, g]; o.onended = releaseNodes; audioNodes += 2;
+    o.start(t); o.stop(t + dur + 0.05);      // stop обязателен — иначе узел не освобождается
+  } catch (e) { /* звук не должен ломать игру */ }
+}
+/* У каждой краски своя нота (до, ми, соль); серия поднимает мелодию, а готовая картина проигрывает её целиком */
+const NOTE = [0, 4, 7], CLIMB = [0, 12, 12, 24];
+const hz = n => 261.63 * Math.pow(2, n / 12);
+const tune = [];
+function sfxCatch(c) {
+  CI.telegram.buzz('light');
+  const n = NOTE[c] + CLIMB[multiplier() - 1];
+  tune.push(n); if (tune.length > 64) tune.shift();
+  if (canPlay() && sfxAllowed()) { tone('triangle', hz(n), hz(n), 0.22, 0.3); tone('sine', hz(n + 12), hz(n + 12), 0.14, 0.08); }
+}
+function sfxDone(t) {                                           // цвет готов — аккорд из его красок
+  if (!canPlay()) return;
+  for (let c = 0; c < 3; c++) if (t.need[c]) tone('triangle', hz(NOTE[c] + 12), hz(NOTE[c] + 12), 0.4, 0.14, ac.currentTime + 0.07 + c * 0.035);
+}
+function playTune() {                                           // картина готова — мелодия этой партии
+  if (!canPlay()) return;
+  const list = tune.slice(-16), t = ac.currentTime + 0.15;
+  list.forEach((n, i) => tone('triangle', hz(n), hz(n), 0.2, 0.2, t + i * 0.13));
+  [0, 4, 7, 12].forEach(n => tone('triangle', hz(n), hz(n), 1.1, 0.1, t + list.length * 0.13));
+}
+const sfxError = () => { CI.telegram.buzz('error'); if (canPlay() && sfxAllowed()) tone('square', 200, 100, 0.15, 0.13); };   // низкий
+const sfxSwitch = () => { if (canPlay() && sfxAllowed()) tone('sine', 1000, 1000, 0.05, 0.2); };   // клик
+const sfxPerfect = () => { if (canPlay() && sfxAllowed()) tone('triangle', 600, 1000, 0.1, 0.22, ac.currentTime + 0.05); }; // +200 Гц
+function sfxMult() {                                            // новый множитель — восходящее арпеджио
+  if (!canPlay() || !sfxAllowed()) return;
+  const t = ac.currentTime;
+  tone('triangle', 523, 784, 0.09, 0.22, t + 0.06);
+  tone('triangle', 784, 1568, 0.16, 0.22, t + 0.15);
+}
+function sfxMiss() {                                            // «пшик» — шум через ВЧ-фильтр
+  if (!canPlay() || !noiseBuf || !sfxAllowed()) return;
+  try {
+    const t = ac.currentTime;
+    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = 1800;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.16, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+    src.connect(f); f.connect(g); g.connect(master);
+    src.__nodes = [src, f, g]; src.onended = releaseNodes; audioNodes += 3;
+    src.start(t); src.stop(t + 0.16);
+  } catch (e) { /* ignore */ }
+}
+function scheduleBeats() {                                      // тихая фоновая пульсация
+  if (!canPlay() || state !== 'play' || paused) { nextBeat = 0; return; }
+  const now = ac.currentTime;
+  const spb = 60 / Math.min(136, 96 + level * 1.1);
+  if (nextBeat < now) nextBeat = now + 0.05;
+  while (nextBeat < now + 0.12) {
+    tone('sine', 120, 45, 0.12, beatN % 4 === 0 ? 0.075 : 0.04, nextBeat);
+    nextBeat += spb; beatN++;
+  }
+}
+function toggleMute() {
+  muted = !muted;
+  store.set(MUTE_KEY, muted ? '1' : '0');
+  if (ac && master) {
+    try { master.gain.setTargetAtTime(muted ? 0 : VOL, ac.currentTime, 0.015); } catch (e) { master.gain.value = muted ? 0 : VOL; }
+  }
+  toast(t_(muted ? 'Sound off' : 'Sound on'));
+}
+
+/* ================== СОСТОЯНИЕ ИГРЫ ================== */
+let state = 'menu';              // menu | play | reveal | pick | dying | over
+let paused = false;
+let hp = HP_MAX, hpShown = HP_MAX, hpStr = '100', hpFlashT = 0, hpFlashGood = true, multFlashT = 0;
+let score = 0, scoreStr = '0', streak = 0, catches = 0, elapsed = 0, level = 0, levelStr = 'LEVEL 1';
+let target = 0, changeT = 10, changeDur = 10, graceT = 0;     // текущий заказ и его таймер
+const got = [0, 0, 0];           // сколько порций каждой краски уже поймано
+let orderNo = 0, mixedTotal = 0; // номер заказа и сколько цветов смешано за партию
+const recent = [];               // последние заказанные цвета — чтобы не повторялись
+const learned = TARGETS.map(() => 0);  // сколько раз каждый цвет уже смешан
+let showpiece = null;            // картина для экрана конца: текущая или последняя законченная
+const ORDER_POINTS = [0, 3, 8, 18];   // чем сложнее краска, тем дороже
+let hallNo = 0, hall = CI.halls.rules(0);          // зал и его правила
+let lesson = null, memory = false, blindTurn = 0, powerTurn = 0;   // правила обучающей картины; цвет собирают по памяти; очередь таких цветов и сил
+let art = CI.painting.create(CI.pictures.forMenu(0), 7), artNo = 0, artErrors = 0, forgiven = 0, finished = 0, revealT = 0, menuPaintT = 0, menuPic = 0;
+let hintMix = '', hintMixT = 0;
+let spawnAcc = 0, dryRun = 0, lastTargetX = -1, menuSpawnAcc = 0;
+let platX = 0, targetX = 0, keyL = false, keyR = false, jerkGap = 0;
+let boostT = 0, reliefT = 0;
+let pulseT = 0, redT = 0, scorePopT = 0, multPopT = 0;
+// платформа-холст
+let squashT = 0, flashT = 0, flashAmt = 0.18, desatT = 0, platShakeT = 0;
+let breathClock = 0, idleA = 1, platVel = 0, trailAcc = 0;
+let meltT = 0, meltAcc = 0, puddleX = 0;
+let dyingT = 0, overReadyT = 0;
+let tutorialSeen = false, tutorial = false, moved = false, firstCatchDone = false, firstErrorDone = false;
+let hint1A = 0, hint2A = 0, hint3T = 0, hint3Text = '';
+let toastT = 0, toastText = '';
+let lvBonus = 0;                  // картину начали не с начала зала — сложность как у неё по порядку
+const D = { spawn: 2000, speed: 100, distractor: 0, effSpeed: 100, effSpawn: 2000 };
+
+/* ================== СЛОЖНОСТЬ ================== */
+function updateDifficulty() {
+  // условный уровень растёт и от смешанных цветов, и от времени; кривая становится положе, но не останавливается
+  const pace = lesson && lesson.pace;                // в первом зале сложность задана для каждой картины: от простой к трудной
+  const lv = pace ? pace[0] + (pace[1] - pace[0]) * art.index / art.total : hall.base + lvBonus + Math.floor(hall.rate * (mixedTotal / 2 + elapsed / 14));
+  if (lv !== level) { level = lv; levelStr = pictureLabel(); }
+  const k = level / (level + 16);
+  D.speed = (120 + 190 * k + 4.6 * level) * (1 - 0.08 * UP.slow) * (lesson && lesson.speed || 1);   // px/s (для высоты 600 px), растёт без потолка
+  D.spawn = 1300 - 800 * k;                         // мс
+  D.distractor = (0.2 + 0.5 * k) * (lesson && lesson.wrong || 1);                    // доля лишних красок
+  D.time = 1 - 0.7 * k;                             // сколько остаётся от времени на заказ
+  let mod = 1;
+  if (boostT > 0) mod *= 1.10;                      // серия из 5 — ускорение
+  if (reliefT > 0) mod *= 0.85;                     // ошибка — передышка
+  if (BOOST.left.stardust > 0) mod *= 0.45; else if (BOOST.left.freeze > 0) mod *= 0.55;
+  D.effSpeed = clamp(D.speed * mod, 80, 900);
+  D.effSpawn = clamp(D.spawn / mod, 420, 2000);
+}
+
+/* ================== ЗАКАЗЫ: какой цвет смешать ================== */
+const pullList = [], pullLeft = [0, 0, 0], lowerFirst = (p, q) => q.y - p.y;
+function missing(c) { return TARGETS[target].need[c] - got[c]; }
+function unfits(c) { return c !== WILD && TARGETS[target].need[c] === 0; }
+function pickOf(list) { return list[(Math.random() * list.length) | 0]; }
+
+function newOrder() {
+  const step = lesson && lesson.plan && lesson.plan[art.index], drops = step === '1' ? 1 : CI.halls.drops(hallNo, artNo, art.index);
+  target = step && step !== '1' ? PLAN_COLORS[step[0]] : CI.palette.pick(drops, recent, drops === 3 && lesson && lesson.hard);
+  const parts = TARGETS[target].parts, known = learned[target] > 0;   // по памяти — только то, что уже смешивали
+  if (step) memory = known && step.length > 1;
+  else if (lesson && lesson.blind && parts === 2) memory = known && Math.floor(++blindTurn * lesson.blind) > Math.floor((blindTurn - 1) * lesson.blind);
+  else memory = learned[target] >= hall.heart[parts > 2 ? 1 : 0];
+  recent.push(target); if (recent.length > 8) recent.shift();
+  got[0] = got[1] = got[2] = 0; orderNo++;
+  art.plan(TARGETS[target].hex, TARGETS[target].parts);
+  if (lesson && lesson.calm) for (let i = 0; i < blocks.length; i++) {   // новичку старые краски не мешают
+    const b = blocks[i]; if (b.a && !b.ambient && unfits(b.c)) { b.a = false; burst(b.x, b.y, PRIMARY[b.c], 5); }
+  }
+  graceT = lesson && lesson.grace || 0.8; pulseT = 0.25;
+  changeT = changeDur = (4.2 + 3 * TARGETS[target].parts) * D.time * (1 + 0.2 * UP.time) * (lesson && lesson.time || 1);   // первые картины — без спешки
+  dryRun = 2;                                       // следующий блок — гарантированно нужного цвета
+  spawnAcc = Math.max(spawnAcc, D.effSpawn * 0.65);
+  if (!lesson || parts < 2) return;
+  const name = t_(TARGETS[target].name).toLowerCase();
+  if (memory && step) { hintMix = t_('From memory: how do you mix {0}?', name); hintMixT = 3; }
+  else if (parts > 2) { if (learned.every((n, i) => TARGETS[i].parts < 3 || !n)) { hintMix = t_('Three drops now: follow the recipe'); hintMixT = 4; } }
+  else if (firstLesson() || !known) {
+    const n = []; for (let c = 0; c < 3; c++) if (TARGETS[target].need[c]) n.push(t_(PRIMARY_NAMES[c]));
+    hintMix = t_('Catch {0} and {1} to mix {2}', n[0], n[1], name); hintMixT = 4;
+  }
+}
+
+function spawnBlock(ambient) {
+  const b = freeOf(blocks); if (!b) return;
+  const m = L.S * 0.6 + 4;
+  let c, x = rand(m, L.F - m), isT = false;
+  if (ambient) {
+    c = (Math.random() * 3) | 0;
+  } else {
+    const want = [], wrong = [];
+    for (let i = 0; i < 3; i++) { if (missing(i) > 0) want.push(i); else if (unfits(i)) wrong.push(i); }
+    isT = !wrong.length || BOOST.left.inferno > 0 || (lesson && art.index < lesson.pure) || dryRun >= 2 + Math.min(2, level / 30) || Math.random() >= D.distractor;
+    if (isT) { c = pickOf(want.length ? want : [0, 1, 2]); dryRun = 0; } else { c = pickOf(wrong); dryRun++; }
+    if (Math.random() < (lesson && lesson.wild !== undefined ? lesson.wild : 0.035) + 0.05 * UP.rainbow) { c = WILD; isT = true; }
+    if (lastTargetX >= 0) {
+      for (let i = 0; i < 10; i++) {
+        x = rand(m, L.F - m);
+        const dx = Math.abs(x - lastTargetX);
+        if (isT ? dx <= L.F * 0.62 : dx > L.platW * 0.6 + L.S * 0.6) break;   // честные расстояния
+      }
+    }
+    if (isT) lastTargetX = x;
+  }
+  b.a = true; b.x = b.x0 = b.home = x; b.y = ambient ? -L.S : L.top - L.S * 0.6; b.c = c; b.age = 0; b.order = orderNo;
+  b.passed = false; b.ambient = ambient; b.ph = rand(0, TAU);
+  b.sway = ambient ? 0 : hall.sway * L.S * rand(0.8, 1.2 + 0.12 * artNo);   // в третьем зале краски качаются, дальше — сильнее
+}
+
+function lateOrder() {                              // время вышло, а цвет не смешан
+  registerError('late', L.indX, L.indY);
+  if (state === 'play') newOrder();
+}
+
+/* ================== ПЛАТФОРМА-ХОЛСТ: СЛОИ КРАСКИ ================== */
+function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function paintObj(rgb) {
+  const s = rgb[0] + ',' + rgb[1] + ',' + rgb[2];
+  return { solid: 'rgb(' + s + ')', clear: 'rgba(' + s + ',0)', glow: 'rgba(' + s + ',0.85)', grad: null, desat: null };
+}
+function makePaint(rgb) {                            // у каждой краски есть «близнец» с насыщенностью −40 % для пропуска
+  const p = paintObj(rgb);
+  const gray = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
+  p.desat = paintObj(rgb.map(v => Math.round(gray + (v - gray) * 0.6)));
+  return p;
+}
+function dirtyRgb(rgb) {                             // «грязная» краска: насыщенность −30 %, затемнение 15 %
+  const gray = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
+  return rgb.map(v => Math.round((gray + (v - gray) * 0.7) * 0.85));
+}
+const NEUTRAL_PAINT = makePaint(hexRgb(NEUTRAL));
+const PAINT = BLOCK_HEX.map(c => makePaint(hexRgb(c)));
+const PAINT_MIX = TARGETS.map(t => makePaint(hexRgb(t.hex)));
+const PAINT_DIRTY = BLOCK_HEX.map(c => makePaint(dirtyRgb(hexRgb(c))));
+const ALL_PAINTS = [NEUTRAL_PAINT].concat(PAINT, PAINT_MIX, PAINT_DIRTY);
+
+const MAX_LAYERS = 3;                                // хранятся 3 последних слоя
+const layerObjs = [];
+for (let i = 0; i < MAX_LAYERS; i++) {
+  const spots = [], dots = [];
+  for (let k = 0; k < 7; k++) spots.push({ x: 0, y: 0, rx: 0, ry: 0 });
+  for (let k = 0; k < 6; k++) dots.push({ x: 0, y: 0, r: 0 });
+  layerObjs.push({ paint: NEUTRAL_PAINT, n: 0, spots, nd: 0, dots, px: 0 });
+}
+const layers = [];                                   // от старого к новому
+let paintDirty = true;
+const paintCv = document.createElement('canvas');
+const pctx = paintCv.getContext('2d');
+const desatCv = document.createElement('canvas');   // тот же холст с насыщенностью −40 % (для пропуска)
+const dctx = desatCv.getContext('2d');
+
+function topPaint() { return layers.length ? layers[layers.length - 1].paint : NEUTRAL_PAINT; }
+
+function addPaint(paint, dirtyHit) {
+  let ly = null;
+  if (layers.length >= MAX_LAYERS) ly = layers.shift();          // 4-е попадание — самый старый слой удаляется
+  else for (let i = 0; i < layerObjs.length; i++) if (layers.indexOf(layerObjs[i]) < 0) { ly = layerObjs[i]; break; }
+  ly.paint = paint;
+  // 5–7 пятен (грязные — 5–6 и мельче), вместе покрывают ~70–85 % площади
+  const n = dirtyHit ? 5 + ((Math.random() * 2) | 0) : 5 + ((Math.random() * 3) | 0);
+  const seg = 1 / n, k = dirtyHit ? 0.8 : 1, shift = rand(-0.2, 0.2) * seg;
+  for (let i = 0; i < n; i++) {
+    const s = ly.spots[i];
+    s.x = (i + 0.5) * seg + shift + rand(-0.22, 0.22) * seg;
+    s.y = rand(0.3, 0.7);
+    s.rx = seg * rand(0.58, 0.72) * k;
+    s.ry = rand(0.55, 0.8) * k;
+  }
+  ly.n = n;
+  ly.nd = 3 + ((Math.random() * 4) | 0);             // мелкие брызги вокруг пятен
+  for (let i = 0; i < ly.nd; i++) {
+    const d = ly.dots[i];
+    d.x = rand(0.03, 0.97); d.y = rand(0.12, 0.88); d.r = rand(0.07, 0.14) * k;
+  }
+  ly.px = rand(-0.3, 0.3);
+  layers.push(ly);
+  paintDirty = true;
+}
+
+function capsule(c, x, y, w, h) {
+  const r = Math.min(h / 2, w / 2);
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+/* Единичный радиальный градиент пятна — создаётся один раз на краску и контекст, дальше переиспользуется */
+function unitGrad(c, p) {
+  if (!p.grad) {
+    const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+    g.addColorStop(0, p.solid); g.addColorStop(0.72, p.solid); g.addColorStop(1, p.clear);
+    p.grad = g;
+  }
+  return p.grad;
+}
+
+/* Холст перерисовывается только при новом слое или смене размера окна (один clip на перерисовку) */
+function paintInto(cv, c, desat) {
+  const w = L.platW, h = L.platH;
+  const cw = Math.max(1, Math.ceil(w * DPR)), ch = Math.max(1, Math.ceil(h * DPR));
+  if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+  else { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cw, ch); }
+  c.setTransform(cw / w, 0, 0, ch / h, 0, 0);
+  c.save();
+  capsule(c, 0, 0, w, h); c.clip();
+  c.fillStyle = desat ? NEUTRAL_PAINT.desat.solid : NEUTRAL; c.fillRect(0, 0, w, h);
+  for (let li = 0; li < layers.length; li++) {
+    const ly = layers[li], p = desat ? ly.paint.desat : ly.paint;
+    const g = unitGrad(c, p);
+    for (let i = 0; i < ly.n; i++) {                 // пятна с мягкими краями
+      const s = ly.spots[i];
+      c.save();
+      c.translate(s.x * w, s.y * h);
+      c.scale(s.rx * w, s.ry * h);
+      c.fillStyle = g;
+      c.beginPath(); c.arc(0, 0, 1, 0, TAU); c.fill();
+      c.restore();
+    }
+    c.fillStyle = p.solid;
+    for (let i = 0; i < ly.nd; i++) {
+      const d = ly.dots[i];
+      c.beginPath(); c.arc(d.x * w, d.y * h, d.r * h, 0, TAU); c.fill();
+    }
+  }
+  c.restore();
+}
+function renderPaint() {
+  paintInto(paintCv, pctx, false);
+  paintInto(desatCv, dctx, true);
+  paintDirty = false;
+}
+
+/* Squash & stretch: 0.08 с сжатие (ease-out), 0.12 с возврат (ease-out) */
+function squashK() {
+  if (squashT <= 0) return 0;
+  const e = 0.2 - squashT;
+  if (e < 0.08) { const p = e / 0.08; return 1 - (1 - p) * (1 - p); }
+  const p = (e - 0.08) / 0.12;
+  return (1 - p) * (1 - p);
+}
+function breath() { return 1 + 0.025 * Math.sin(TAU * breathClock / 1.2) * idleA; }   // ±2.5 %, период 1.2 с
+function curPlatW() { return L.platW * (1 + 0.4 * wideK) * (1 + 0.10 * squashK()) * breath(); }
+function corePlatW() { return curPlatW() / ((1 + 0.4 * wideK) * (1 + 0.15 * UP.wide)); }   // без добавки от помощи: лишняя краска пачкает только эту часть
+
+function drip(x, col) {
+  const d = freeOf(drips); if (!d) return;
+  const lim = L.platW * 0.42;
+  d.a = true; d.dx = clamp(x - platX, -lim, lim); d.x = platX + d.dx;
+  d.y = L.platY + L.platH / 2; d.vy = 0; d.r = L.platH * rand(0.14, 0.22);
+  d.t = 0.5; d.hang = rand(0.12, 0.2); d.col = col;
+}
+
+/* Попадание блока: брызги, слой краски, подтёки, squash */
+function splash(b, paint, dirtyHit) {
+  const y = L.platY - L.platH / 2;
+  const perfect = !dirtyHit && Math.abs(b.x - platX) <= curPlatW() * 0.15;   // центральные 30 %
+  let n = dirtyHit ? 5 + ((Math.random() * 2) | 0) : 8 + ((Math.random() * 3) | 0);
+  if (perfect) n = Math.round(n * 1.5);
+  burst(b.x, y, paint.solid, n);
+  addPaint(paint, dirtyHit);
+  const nd = 2 + ((Math.random() * 2) | 0);
+  for (let i = 0; i < nd; i++) drip(b.x + rand(-0.6, 0.6) * L.S, paint.solid);
+  squashT = 0.2;
+  return perfect;
+}
+
+/* ================== СОБЫТИЯ ИГРЫ ================== */
+
+function onCatch(b) {
+  b.a = false;
+  const y = L.platY - L.platH / 2;
+  let c = b.c;
+  if (c === WILD) { const w = [0, 1, 2].filter(i => missing(i) > 0); c = w.length ? pickOf(w) : 0; }
+  if (missing(c) > 0) {
+    streak++; catches++; got[c]++;
+    const mult = multiplier(), t = TARGETS[target], have = got[0] + got[1] + got[2];
+    if (streak === 5 || streak === 10 || streak === 15) {   // новый множитель
+      multPopT = 0.35; multFlashT = 0.35;
+      ring(platX, L.platY - L.platH * 2.4);
+      sfxMult();
+    }
+    if (streak % 5 === 0 && !(lesson && lesson.calm)) boostT = 6;
+    const perfect = splash(b, PAINT[c], false);  // яркая краска полной насыщенности
+    ring(b.x, y - L.S * 0.3);
+    if (perfect) ring(b.x, y - L.S * 0.3);
+    flashT = 0.1; flashAmt = perfect ? 0.38 : 0.18; // вспышка платформы
+    firstCatchDone = true;
+    sfxCatch(c);
+    if (perfect) sfxPerfect();
+    if (have >= t.parts) finishOrder(b.x, y, mult);
+    else { art.underpaint(PRIMARY[c], have / t.parts); addScore(mult, b.x, y); }
+  } else if (!unfits(c) || (graceT > 0 && b.order !== orderNo)) {
+    splash(b, PAINT[c], false);                    // краски уже хватает или заказ только что сменился — без штрафа
+  } else {
+    splash(b, PAINT_DIRTY[c], true);               // «грязная» краска остаётся на платформе
+    platShakeT = 0.25;
+    registerError('wrong', b.x, y);
+  }
+}
+
+function addScore(n, x, y) {
+  if (BOOST.left.gild > 0) n *= 3; else if (BOOST.left.juice > 0) n *= 2;
+  score += n; scoreStr = String(score); scorePopT = 0.25;
+  floatText('+' + n, x, y - L.S * 0.6);
+}
+
+function finishOrder(x, y, mult) {                  // цвет смешан: часть картины закрашена
+  const t = TARGETS[target];
+  mixedTotal++; learned[target]++;
+  const quick = Math.round(3 * clamp(changeT / changeDur, 0, 1));   // запас времени тоже ценится
+  addScore(Math.round((ORDER_POINTS[t.parts] + quick) * mult * (1 + 0.3 * UP.gold)), x, y);
+  setHp(hp + HP_DONE, true);
+  addPaint(PAINT_MIX[target], false); burst(x, y, t.hex, 14);
+  art.finishPart(t.hex); sfxDone(t); CI.telegram.buzz('success');
+  hintMixT = Math.min(hintMixT, 0.3);
+  const kinds = lesson && lesson.powers;             // в уроках сил меньше, и заряжаются они через раз
+  const ready = !kinds || (kinds.length > 0 && powerTurn++ % 2 === 0);
+  const unused = ready ? BOOST.charge(target, kinds && kinds[(powerTurn >> 1) % kinds.length]) : null;
+  if (art.complete) { finishPicture(); return; }
+  newOrder();
+  if (unused) useBoost(unused);                     // не включили сами — сила не пропадает
+  if (BOOST.slot && state === 'play' && !powerKnown) learnPower(BOOST.slot);
+}
+
+/* ================== СИЛЫ ЦВЕТОВ ================== */
+/* Самая первая сила останавливает игру и объясняет кнопку. Дальше у каждой новой силы три раза видна подпись рядом с кнопкой */
+const LEARN_KEY = 'colorIntercept.learned', TIP_KEY = 'colorIntercept.tip.', TIPS = 3;
+const learnScreen = document.getElementById('learn'), tipEl = document.getElementById('powerTip');
+let learning = false, powerKnown = !!store.get(LEARN_KEY);
+function learnPower(s) {
+  const k = BOOST.KINDS[s.kind];
+  store.set(LEARN_KEY, 1); powerKnown = true; learning = paused = true; dragId = null; keyL = keyR = false;
+  document.getElementById('learnIcon').textContent = k.icon; document.getElementById('learnName').textContent = t_(k.name); document.getElementById('learnWhat').textContent = CI.guide.how(s.kind);
+  learnScreen.style.setProperty('--hex', s.hex);
+  document.body.classList.remove('playing'); learnScreen.classList.add('show');
+}
+function endLearn() {
+  if (!learning) return;
+  learning = paused = false; learnScreen.classList.remove('show'); document.body.classList.add('playing'); fireBoost();
+}
+function showTip(s) {                                // s — сила, которая загорелась, или null
+  const n = s ? Number(store.get(TIP_KEY + s.kind)) || 0 : TIPS;
+  tipEl.hidden = n >= TIPS; if (tipEl.hidden) return;
+  store.set(TIP_KEY + s.kind, n + 1); tipEl.textContent = CI.guide.how(s.kind);
+}
+let wideK = 0, boostPopT = 0;                       // плавное расширение кисти и вспышка значка
+function fireBoost() { if (state === 'play' && !paused && BOOST.slot) useBoost(BOOST.take()); }
+function useBoost(s) {
+  const k = BOOST.KINDS[s.kind];
+  BOOST.start(s, 1 + 0.4 * UP.bottle); boostPopT = 0.3;
+  let frameName = '';
+  if (k.rare) { frameName = '  +  ' + t_(art.decorate()); score += 15; scoreStr = String(score); }   // редкая сила даёт раму богаче
+  if (s.kind === 'grow') setHp(hp + 8, true);
+  if (s.kind === 'bloom') { setHp(hp + 18, true); forgiven++; }
+  if (s.kind === 'burn' || s.kind === 'magic' || s.kind === 'inferno') {
+    for (let i = 0; i < blocks.length; i++) {
+      const b = blocks[i]; if (!b.a || b.ambient || !unfits(b.c)) continue;
+      ring(b.x, b.y); burst(b.x, b.y, s.hex, 6);
+      if (s.kind === 'magic') b.c = WILD; else { b.a = false; score++; }
+    }
+    scoreStr = String(score);
+  }
+  toast(k.icon + ' ' + t_(k.name) + ': ' + t_(k.text) + frameName);
+  if (canPlay()) { tone('sine', 520, 1040, 0.18, 0.16); tone('triangle', 780, 1560, 0.22, 0.1, ac.currentTime + 0.07); }
+  if (s.kind === 'muse') { for (let c = 0; c < 3; c++) got[c] = TARGETS[target].need[c]; finishOrder(platX, L.platY - L.platH, multiplier()); }
+}
+
+/* ================== КАРТИНЫ ================== */
+const PICTURES = CI.halls.SIZE;
+const firstLesson = () => hallNo === 0 && artNo === 1;
+const PLAN_COLORS = { O: 3, G: 4, P: 5, A: 7, L: 8 };   // буквы в плане урока
+const NEWS = { star: ['⭐', 'Star drop', 'It fits any color. Catch it!'], shine: ['☀️', 'New power: Shine', 'Makes your brush wider. Tap the button when it lights up'] };
+function pictureLabel() { return t_('HALL {0}  ·  PICTURE {1} OF {2}', hallNo + 1, artNo, PICTURES); }
+function newPicture() {
+  artNo++; art = CI.painting.create(CI.pictures.get(hallNo, artNo), hall.colors + artNo); artErrors = 0; forgiven = UP.solvent;
+  lesson = hall.lessons && hall.lessons[artNo - 1] || null; blindTurn = powerTurn = 0;
+  CI.halls.setPoint(hallNo, artNo, { score, mixed: mixedTotal, elapsed, finished, bonus: lvBonus, help: (CI.upgrades.active() || {}).id });   // отсюда можно продолжить
+  levelStr = pictureLabel(); recent.length = 0; tune.length = 0;
+}
+function starsOf() { return artErrors === 0 ? 3 : artErrors <= 2 ? 2 : 1; }
+function pictureBonus() { return 25 * starsOf() * (artNo + hallNo * 2); }
+function finishPicture() {
+  state = 'reveal'; revealT = 2.4; finished++;
+  setHp(hp + HP_PICTURE, true);
+  clearPool(blocks); boostT = reliefT = 0; keyL = keyR = false;
+  const bonus = pictureBonus();
+  score += bonus; scoreStr = String(score);
+  playTune();
+}
+function showPick() {
+  state = 'pick'; art.flush(); showpiece = art;
+  CI.halls.finish(hallNo, artNo, starsOf());
+  const hallDone = artNo === PICTURES, record = CI.halls.record(hallNo, score);
+  const n = starsOf();
+  document.getElementById('pickName').textContent = t_(art.pic.title);
+  document.getElementById('pickStars').innerHTML = '★'.repeat(n) + '<i>' + '★'.repeat(3 - n) + '</i>';
+  document.getElementById('pickInfo').textContent = t_(art.pic.artist) + '  ·  ' + (artErrors ? t_('Mistakes: {0}', artErrors) : t_('No mistakes')) + '  ·  ' + t_('+{0} points', pictureBonus());
+  const ahead = !hallDone && hall.lessons && hall.lessons[artNo] || {}, news = NEWS[ahead.card];   // в начале вместо выбора — знакомство с одной новинкой
+  document.getElementById('pickNext').textContent = news ? t_('Picture {0} of {1} is next: something new is waiting', artNo + 1, PICTURES) : !hallDone ? t_('Picture {0} of {1} is next. Tap a card: it will help you paint it', artNo + 1, PICTURES)
+    : hallNo + 1 < CI.halls.count ? t_('Hall {0} is complete! Hall {1} is open', hallNo + 1, hallNo + 2) : t_('The whole museum is restored! Come back for more stars');
+  cardsEl.textContent = ''; document.getElementById('museumPick').hidden = hallDone; document.getElementById('noHelp').hidden = document.getElementById('pickHelp').hidden = hallDone || !!news;    // в конце зала туда ведёт карточка
+  if (hallDone) {
+    const next = (hallNo + 1) % CI.halls.count, more = hallNo + 1 < CI.halls.count;
+    if (more) addCard('🚪', t_('Hall {0}', next + 1), t_(CI.halls.rules(next).text), t_('ENTER ▶'), () => startAt(next, CI.halls.nextPicture(next)));
+    addCard('⭐', t_('{0} of {1} stars', CI.halls.hallStars(hallNo), PICTURES * 3), t_(record ? 'New best score: {0}' : 'Score: {0}', score), t_('BACK TO MUSEUM'), showMuseum);
+  } else if (news) addCard(news[0], t_(news[1]), t_(news[2]), t_('CONTINUE ▶'), () => choose('new'));
+  else CI.upgrades.offer(hp, ahead.help).forEach(u => addCard(u.icon, t_(u.name), t_(u.text), t_('CONTINUE ▶'), () => choose(u.id)));
+  document.body.classList.remove('playing');
+  pickScreen.classList.add('show');
+}
+const NO_HELP = 100;                                 // награда за картину без помощи
+function addCard(icon, name, text, action, go) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'card';
+  b.innerHTML = '<em>' + icon + '</em><b>' + name + '</b><small>' + text + '</small><u>' + action + '</u>';
+  b.addEventListener('click', go); cardsEl.appendChild(b);
+}
+function choose(id) {
+  if (state !== 'pick') return;
+  CI.upgrades.take(id);
+  if (id === 'heal') setHp(hp + 50, true);
+  if (id === 'new') setHp(HP_MAX, true);             // пока учимся, каждая картина начинается с полным здоровьем
+  if (!id) { score += NO_HELP; scoreStr = String(score); }
+  resize();                                          // ширина кисти зависит от помощи
+  pickScreen.classList.remove('show'); document.body.classList.add('playing');
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  state = 'play'; newPicture(); updateDifficulty(); newOrder();
+  spawnAcc = D.effSpawn - 500; lastTargetX = -1;
+  const help = CI.upgrades.active(); if (help) toast(help.icon + ' ' + t_(help.name) + ': ' + t_(help.text));
+}
+
+function multiplier() { return streak >= 15 ? 4 : streak >= 10 ? 3 : streak >= 5 ? 2 : 1; }
+
+function setHp(v, good) {
+  v = clamp(v, 0, HP_MAX);
+  if (good && v === hp) { hpFlashT = 0.25; hpFlashGood = true; return; }
+  hp = v; hpStr = String(Math.round(hp));
+  hpFlashT = 0.25; hpFlashGood = good;
+}
+
+function registerError(kind, x, y) {
+  streak = 0; boostT = 0; reliefT = 4;               // множитель сбрасывается до ×1
+  if (forgiven > 0) {                                // растворитель смывает ошибку
+    forgiven--; toast(t_('Solvent saved you')); sfxSwitch(); return;
+  }
+  artErrors++; art.blot(clamp(x / L.F, 0.08, 0.92));
+  setHp(hp - Math.min(60, (lesson && lesson.cost || hall.cost + HP_STEP * artNo) - (kind === 'late' ? 2 : 0)), false);
+  if (kind === 'wrong') { redT = 0.3; sfxError(); } else { desatT = 0.3; redT = 0.2; sfxMiss(); }
+  if (kind === 'late' || !firstErrorDone) {
+    firstErrorDone = true; hint3T = 1.1;
+    hint3Text = t_(kind === 'wrong' ? 'This paint makes mud!' : 'Too slow!');
+  }
+  if (hp <= 0) gameOver();
+}
+
+/* Продолжить с того места, где остановились */
+function startGame() { const n = CI.halls.current(); startAt(n, CI.halls.nextPicture(n)); }
+/* Начать картину no зала n. Есть сохранённая точка — возвращаются счёт и улучшения */
+function startAt(n, no, noHelp) {
+  if (state === 'play' || state === 'dying') return;
+  const point = CI.halls.point(n, no);
+  unlockAudio();
+  clearPool(blocks); clearPool(parts); clearPool(rings); clearPool(floats);
+  hallNo = n; hall = CI.halls.rules(n);
+  score = point ? point.score : 0; scoreStr = String(score); streak = 0; catches = 0; elapsed = point ? point.elapsed : 0;
+  hp = hpShown = HP_MAX; hpStr = String(HP_MAX); hpFlashT = 0; multFlashT = 0;
+  level = -1; boostT = 0; reliefT = 0; mixedTotal = point ? point.mixed : 0; finished = point ? point.finished : 0; artNo = no - 1; lvBonus = point ? point.bonus : 3 * artNo; learned.fill(0); showpiece = null; hintMixT = 0;
+  CI.upgrades.reset(!noHelp && point && point.help); BOOST.reset(); wideK = 0; computeLayout(); buildSprites();
+  newPicture(); updateDifficulty(); newOrder();
+  lastTargetX = -1;
+  spawnAcc = D.effSpawn - 600;                     // первый блок через 0.6 с
+  pulseT = 0.25; redT = scorePopT = multPopT = 0;
+  platX = targetX = L.F / 2;
+  // чистый нейтральный холст
+  layers.length = 0; paintDirty = true;
+  clearPool(drips); clearPool(ghosts); clearPool(meltDrops);
+  squashT = flashT = desatT = platShakeT = 0; platVel = 0; trailAcc = 0; idleA = 1;
+  meltT = 0; meltAcc = 0;
+  tutorial = !tutorialSeen && firstLesson(); tutorialSeen = true;
+  moved = false; firstCatchDone = false; firstErrorDone = !tutorial;
+  hint1A = hint2A = 0; hint3T = 0;
+  paused = false; nextBeat = 0; beatN = 0;
+  state = 'play';
+  startScreen.classList.remove('show');
+  overScreen.classList.remove('show'); pickScreen.classList.remove('show');
+  document.body.classList.add('playing');
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+}
+
+function gameOver() {
+  state = 'dying'; dyingT = 0.75;                  // 0.6 с стекание краски, затем экран конца
+  meltT = 0; meltAcc = 0; puddleX = platX;
+  document.body.classList.remove('playing');
+}
+
+function showOver() {
+  state = 'over'; overReadyT = 0.4;
+  art.flush(); if (!showpiece || art.index >= 5) showpiece = art;
+  shotEl.src = showpiece.framed(900).toDataURL('image/png');
+  const isRecord = CI.halls.record(hallNo, score);
+  finalEl.textContent = scoreStr;
+  bestEl.textContent = t_('Pictures finished: {0}  ·  Colors mixed: {1}  ·  Best in this hall: {2}', finished, mixedTotal, CI.halls.best(hallNo));
+  recordEl.hidden = !(isRecord && score > 0);
+  const help = CI.upgrades.active(), plain = document.getElementById('plain');
+  plain.hidden = !help; if (help) plain.textContent = t_('TRY WITHOUT {0}', help.icon);
+  overScreen.classList.add('show');
+}
+
+function showMuseum() {                             // из любого экрана назад к залам
+  state = 'menu'; paused = false; restScreen.classList.remove('show'); clearPool(blocks); menuPaintT = 0;
+  art = CI.painting.create(CI.pictures.forMenu(menuPic), 7); art.prefill([2, 1, 4, 3].map(i => TARGETS[i].hex));
+  CI.museum.show(hallsEl, startAt); playBtn.textContent = t_(CI.halls.started() ? 'CONTINUE' : 'PLAY');
+  langsEl.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === CI.words.lang));
+  pickScreen.classList.remove('show'); overScreen.classList.remove('show'); startScreen.classList.add('show');
+  document.body.classList.remove('playing');
+}
+
+const restScreen = document.getElementById('rest'), soundBtn = document.getElementById('soundBtn');
+function soundLabel() { soundBtn.textContent = t_(muted ? 'SOUND: OFF' : 'SOUND: ON'); }
+function setPaused(p) {
+  if (state !== 'play' || learning) return;
+  paused = p; keyL = keyR = false; dragId = null;
+  document.body.classList.toggle('playing', !p);
+  restScreen.classList.toggle('show', p); soundLabel();
+}
+function toast(s) { toastText = s; toastT = 2.4; }
+function clampTarget() { targetX = clamp(targetX, L.platW / 2, L.F - L.platW / 2); }
+
+/* ================== ОБНОВЛЕНИЕ ПЛАТФОРМЫ ================== */
+function updatePlatformFx(dt, prevPlatX) {
+  if (dt > 0) platVel = (platX - prevPlatX) / dt;
+  const speed = Math.abs(platVel);
+  breathClock += dt;
+  idleA += ((speed < 60 ? 1 : 0) - idleA) * Math.min(1, dt * 4);   // дыхание только в покое
+
+  // след: при скорости > 400 px/s — 3–4 полупрозрачных мазка, гаснут за 0.15 с
+  if (state === 'play' && speed > 400) {
+    trailAcc += dt;
+    if (trailAcc >= 0.035) {
+      trailAcc = 0;
+      let g = freeOf(ghosts);
+      if (!g) { g = ghosts[0]; for (let i = 1; i < ghosts.length; i++) if (ghosts[i].t < g.t) g = ghosts[i]; }
+      g.a = true; g.x = platX; g.w = curPlatW(); g.h = L.platH; g.t = 0.15; g.col = topPaint().solid;
+    }
+  } else trailAcc = 0.035;
+  for (let i = 0; i < ghosts.length; i++) { const g = ghosts[i]; if (g.a && (g.t -= dt) <= 0) g.a = false; }
+
+  // подтёки: висят у нижнего края, затем падают; всего 0.5 с
+  const bottom = L.platY + L.platH / 2;
+  for (let i = 0; i < drips.length; i++) {
+    const d = drips[i]; if (!d.a) continue;
+    d.t -= dt; if (d.t <= 0) { d.a = false; continue; }
+    if (d.hang > 0) { d.hang -= dt; d.x = platX + d.dx; d.y = bottom; }
+    else { d.vy += L.S * 9 * dt; d.y += d.vy * dt; }
+  }
+}
+
+/* Смерть: слои краски стекают каплями и собираются в лужицу (0.6 с) */
+function puddleY() { return H - 3; }
+function updateMelt(dt) {
+  meltT = Math.min(0.6, meltT + dt);
+  const m = meltT / 0.6;
+  if (m < 0.92) {
+    meltAcc += dt;
+    while (meltAcc > 0.008) {
+      meltAcc -= 0.008;
+      const d = freeOf(meltDrops); if (!d) break;
+      const ly = layers.length ? layers[(Math.random() * layers.length) | 0] : null;
+      d.a = true;
+      d.col = ly && Math.random() < 0.8 ? ly.paint.solid : NEUTRAL;
+      d.x = puddleX + rand(-0.48, 0.48) * L.platW * (1 - m * 0.4);
+      d.y = L.platY + L.platH * 0.5 * (1 - m);
+      d.vy = rand(0, 60); d.r = L.platH * rand(0.14, 0.26);
+    }
+  }
+  const py = puddleY();
+  for (let i = 0; i < meltDrops.length; i++) {
+    const d = meltDrops[i]; if (!d.a) continue;
+    d.vy += L.S * 16 * dt; d.y += d.vy * dt;
+    if (d.y >= py - d.r) d.a = false;
+  }
+}
+
+/* ================== ОБНОВЛЕНИЕ ================== */
+function update(dt) {
+  if (toastT > 0) toastT -= dt;
+  if (state === 'play' && paused) return;
+
+  if (pulseT > 0) pulseT -= dt;
+  if (squashT > 0) squashT -= dt;
+  if (flashT > 0) flashT -= dt;
+  if (desatT > 0) desatT -= dt;
+  if (platShakeT > 0) platShakeT -= dt;
+  if (redT > 0) redT -= dt;
+  if (scorePopT > 0) scorePopT -= dt;
+  if (multPopT > 0) multPopT -= dt;
+  if (hpFlashT > 0) hpFlashT -= dt;
+  if (multFlashT > 0) multFlashT -= dt;
+  hpShown += (hp - hpShown) * Math.min(1, dt * 10);   // плавное движение полосы
+  if (hint3T > 0) hint3T -= dt;
+  if (overReadyT > 0) overReadyT -= dt;
+
+  let gdt = dt;
+  if (state === 'play') {
+    elapsed += dt;
+    if (graceT > 0) graceT -= dt;
+    if (boostT > 0) boostT -= dt;
+    if (reliefT > 0) reliefT -= dt;
+    updateDifficulty();
+    if (keyL !== keyR) { targetX += (keyR ? 1 : -1) * L.F * 1.35 * dt; moved = true; }
+    BOOST.tick(dt);
+    changeT -= BOOST.left.stardust > 0 ? 0 : BOOST.left.freeze > 0 ? dt * 0.5 : dt; if (hintMixT > 0) hintMixT -= dt;
+    if (changeT <= 0) lateOrder();
+    spawnAcc += dt * 1000;
+    if (state === 'play' && spawnAcc >= D.effSpawn) { spawnAcc -= D.effSpawn; spawnBlock(false); }
+  } else if (state === 'reveal') {
+    revealT -= dt;
+    if (revealT <= 0) showPick();
+  } else if (state === 'pick') {
+    /* игрок рассматривает картину и выбирает улучшение */
+  } else if (state === 'dying') {
+    gdt = dt * 0.35;                               // замедление перед экраном поражения
+    updateMelt(dt);
+    dyingT -= dt;
+    if (dyingT <= 0) showOver();
+  } else {                                         // menu / over — декоративные блоки
+    if (state === 'over') updateMelt(dt);          // докапывают последние капли
+    menuSpawnAcc += dt * 1000;
+    if (menuSpawnAcc >= 900) { menuSpawnAcc = 0; spawnBlock(true); }
+    if (state === 'menu') {                        // в меню картина пишет себя сама
+      menuPaintT += dt;
+      if (menuPaintT > 1.3) {
+        menuPaintT = 0;
+        if (art.complete) art = CI.painting.create(CI.pictures.forMenu(++menuPic), 7); else { const t = TARGETS[(Math.random() * 6) | 0]; art.plan(t.hex, 2); art.finishPart(); }
+      }
+    }
+  }
+  wideK += ((BOOST.left.shine > 0 ? 1 : 0) - wideK) * Math.min(1, dt * 8); if (boostPopT > 0) boostPopT -= dt;
+  art.tick(dt);
+  clampTarget();
+  const prevPlatX = platX;
+  // адаптивное следование: рядом с целью плавно (0.2), при рывке почти мгновенно (до 0.7)
+  const dist = targetX - platX, ad = Math.abs(dist);
+  // величина последнего рывка «помнится» ~0.2 с, чтобы платформа не замедлялась у самой цели
+  jerkGap = Math.max(ad, jerkGap * Math.pow(0.02, dt));
+  if (ad > 500) platX = targetX;                   // «телепорт» при очень резком движении
+  else {
+    const f = 0.2 + 0.5 * Math.min(1, jerkGap / 300);
+    platX += dist * (1 - Math.pow(1 - f, dt * 60)); // не зависит от частоты кадров
+  }
+  updatePlatformFx(dt, prevPlatX);
+
+  // блоки
+  const judge = state === 'play';
+  const vGame = fallSpeed(), vAmb = 60 * H / SPEED_REF_H;
+  const S = L.S, platTop = L.platY - L.platH / 2, half = curPlatW() / 2, core = corePlatW() / 2;
+  const pull = judge ? UP.magnet + (BOOST.left.tide > 0 ? 7 : 0) : 0;
+  pullList.length = 0;
+  for (let i = 0; i < blocks.length; i++) {         // кого тянуть: не больше, чем не хватает, сначала самые низкие
+    const b = blocks[i]; b.pull = false;
+    if (pull && b.a && !b.ambient && !b.passed && b.y > L.top + (L.platY - L.top) * 0.25 && (b.c === WILD || missing(b.c) > 0)) pullList.push(b);
+  }
+  if (pullList.length) {
+    const left = pullLeft; left[0] = missing(0); left[1] = missing(1); left[2] = missing(2);
+    let total = left[0] + left[1] + left[2];
+    pullList.sort(lowerFirst);
+    for (let i = 0; i < pullList.length && total > 0; i++) {
+      const b = pullList[i]; let c = b.c;
+      if (c === WILD) c = left[0] >= left[1] && left[0] >= left[2] ? 0 : left[1] >= left[2] ? 1 : 2;   // звезда закрывает любой цвет
+      if (left[c] > 0) { left[c]--; total--; b.pull = true; }
+    }
+  }
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i]; if (!b.a) continue;
+    b.age += gdt;
+    b.y += (b.ambient ? vAmb : vGame) * gdt;
+    if (judge && !b.ambient) {
+      if (b.pull) {                                   // магнит подтягивает нужное
+        const d = platX - b.x0; b.x0 += Math.sign(d) * Math.min(Math.abs(d), H * 0.09 * pull * gdt);
+      } else if (b.x0 !== b.home && (pull || (b.c !== WILD && missing(b.c) <= 0))) {   // лишнюю краску отпускает на её место
+        const d = b.home - b.x0; b.x0 += Math.sign(d) * Math.min(Math.abs(d), H * 0.35 * gdt);
+      }
+      b.x = b.sway ? clamp(b.x0 + Math.sin(b.age * 3 + b.ph) * b.sway, S * 0.6, L.F - S * 0.6) : b.x0;
+    }
+    if (judge && !b.ambient && !b.passed && b.y + S / 2 >= platTop) {
+      const off = Math.abs(b.x - platX) - S * 0.3;
+      if (off <= half && off > core && unfits(b.c)) { b.a = false; burst(b.x, platTop, PRIMARY[b.c], 6); continue; }   // добавленный край не собирает лишнее
+      if (off <= half) { onCatch(b); if (state !== 'play') break; continue; }
+      if (b.y >= L.platY) b.passed = true;
+    }
+    if (b.y - S / 2 > H) {
+      b.a = false;                                 // пропуск не наказывается: время и так идёт
+    }
+  }
+
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i]; if (!p.a) continue;
+    p.t -= gdt; if (p.t <= 0) { p.a = false; continue; }
+    p.x += p.vx * gdt; p.y += p.vy * gdt; p.vy += L.S * 14 * gdt;
+  }
+  for (let i = 0; i < rings.length; i++) { const r = rings[i]; if (r.a && (r.t -= gdt) <= 0) r.a = false; }
+  for (let i = 0; i < floats.length; i++) {
+    const f = floats[i]; if (!f.a) continue;
+    f.t -= dt; f.y -= L.S * 1.2 * dt; if (f.t <= 0) f.a = false;
+  }
+
+  // подсказки онбординга
+  const h1 = state === 'play' && tutorial && elapsed < 2 && !moved;
+  hint1A += ((h1 ? 1 : 0) - hint1A) * Math.min(1, dt * (h1 ? 6 : 10));
+  const h2 = state === 'play' && tutorial && elapsed >= 2 && !firstCatchDone;
+  hint2A += ((h2 ? 1 : 0) - hint2A) * Math.min(1, dt * (h2 ? 5 : 8));
+
+  scheduleBeats();
+}
+
+/* ================== ОТРИСОВКА ================== */
+function rr(x, y, w, h, r) { rrc(ctx, x, y, w, h, r); }
+
+function drawBlock(b, alphaMul) {                  // готовый спрайт со свечением — без shadowBlur в кадре
+  let k = 1, a = alphaMul;
+  if (b.age < 0.15) { const p = b.age / 0.15; k = 0.6 + 0.4 * (1 - (1 - p) * (1 - p)); a *= 0.3 + 0.7 * p; }
+  const sz = blockSprSize * k;
+  ctx.globalAlpha = a;
+  ctx.drawImage(blockSpr[b.c], b.x - sz / 2, b.y - sz / 2, sz, sz);
+}
+
+function drawPlatform() {
+  if (paintDirty) renderPaint();
+  const k = squashK(), br = breath();
+  const m = state === 'dying' ? meltT / 0.6 : 0;   // стекание при смерти
+  const w = L.platW * (1 + 0.4 * wideK) * (1 + 0.10 * k) * br;
+  const h = L.platH * (1 - 0.20 * k) * br * (1 - 0.85 * m);
+  if (h < 0.5) return;
+  const bottom = L.platY + L.platH / 2;            // сжатие к нижнему краю
+  let x = (state === 'dying' ? puddleX : platX) - w / 2;
+  if (platShakeT > 0) x += rand(-2, 2);           // вздрагивание ±2 px
+  const y = bottom - h;
+  ctx.globalAlpha = 1 - m * 0.6;
+  const gl = platGlow(topPaint()), sx = w / L.platW, sy = h / L.platH;   // свечение — готовый спрайт
+  ctx.drawImage(gl.cv, x - gl.pad * sx, y - gl.pad * sy, (L.platW + gl.pad * 2) * sx, (L.platH + gl.pad * 2) * sy);
+  ctx.drawImage(paintCv, x, y, w, h);
+  if (desatT > 0) {                                // пропуск: насыщенность −40 % на 0.3 с — готовая копия холста,
+    ctx.globalAlpha = (1 - m * 0.6) * Math.min(1, desatT / 0.06);   // без медленного режима смешивания 'saturation'
+    ctx.drawImage(desatCv, x, y, w, h);
+  }
+  if (flashT > 0) {                                // вспышка яркости при правильной поимке
+    ctx.globalAlpha = flashAmt * (flashT / 0.1);
+    ctx.fillStyle = '#FFFFFF';
+    capsule(ctx, x, y, w, h); ctx.fill();
+  }
+  ctx.globalAlpha = 0.5 * (1 - m);                 // блик
+  ctx.fillStyle = '#FFFFFF';
+  capsule(ctx, x + h * 0.5, y + h * 0.16, Math.max(0, w - h), h * 0.2); ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+function drawGhosts() {
+  for (let i = 0; i < ghosts.length; i++) {
+    const g = ghosts[i]; if (!g.a) continue;
+    ctx.globalAlpha = 0.32 * (g.t / 0.15);
+    ctx.fillStyle = g.col;
+    capsule(ctx, g.x - g.w / 2, L.platY - g.h / 2, g.w, g.h); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawDrips() {
+  for (let i = 0; i < drips.length; i++) {
+    const d = drips[i]; if (!d.a) continue;
+    const stretch = d.hang > 0 ? 1 + (1 - d.hang / 0.2) * 1.3 : 1.7;
+    ctx.globalAlpha = Math.min(1, d.t / 0.15);
+    ctx.fillStyle = d.col;
+    ctx.beginPath(); ctx.ellipse(d.x, d.y + d.r * stretch * 0.7, d.r, d.r * stretch, 0, 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawMelt() {
+  for (let i = 0; i < meltDrops.length; i++) {
+    const d = meltDrops[i]; if (!d.a) continue;
+    ctx.fillStyle = d.col;
+    ctx.beginPath(); ctx.ellipse(d.x, d.y, d.r * 0.8, d.r * 1.4, 0, 0, TAU); ctx.fill();
+  }
+  // лужица: слои краски один поверх другого
+  const p = meltT / 0.6; if (p <= 0) return;
+  const e = 1 - (1 - p) * (1 - p);
+  const rx = L.platW * 0.62 * e, ry = Math.max(2, L.platH * 0.5 * e);
+  const cy = puddleY() - ry * 0.4;
+  ctx.globalAlpha = 0.3; ctx.fillStyle = topPaint().solid;   // мягкий ореол без shadowBlur
+  ctx.beginPath(); ctx.ellipse(puddleX, cy, rx + L.platH * 0.5, ry + L.platH * 0.3, 0, 0, TAU); ctx.fill();
+  ctx.globalAlpha = 1; ctx.fillStyle = NEUTRAL;
+  ctx.beginPath(); ctx.ellipse(puddleX, cy, rx, ry, 0, 0, TAU); ctx.fill();
+  for (let i = 0; i < layers.length; i++) {
+    const ly = layers[i], f = 0.86 - i * 0.14;
+    ctx.fillStyle = ly.paint.solid;
+    ctx.beginPath();
+    ctx.ellipse(puddleX + ly.px * rx * 0.5, cy + ry * 0.05 * i, rx * f, ry * (0.82 - i * 0.12), 0, 0, TAU);
+    ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.beginPath(); ctx.ellipse(puddleX - rx * 0.3, cy - ry * 0.35, rx * 0.25, ry * 0.15, 0, 0, TAU); ctx.fill();
+}
+
+function drawMultiplier() {
+  if (streak < 5) return;
+  const mult = multiplier(), col = MULT_COLORS[mult];
+  const x = platX, y = L.platY - L.platH * 1.6;
+  if (multFlashT > 0) {                             // короткая вспышка над платформой
+    const a = multFlashT / 0.35, r = L.S * 1.6;    // готовый градиентный спрайт, без createRadialGradient в кадре
+    ctx.globalAlpha = a * 0.6;
+    ctx.drawImage(glowSpr(col), x - r, y - L.platH - r, r * 2, r * 2);
+    ctx.globalAlpha = 1;
+  }
+  const s = multPopT > 0 ? 1 + 0.5 * Math.sin(Math.PI * (1 - multPopT / 0.35)) : 1;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  ctx.font = L.fMult; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+  ctx.globalAlpha = 0.3; ctx.strokeStyle = col; ctx.lineWidth = 7; ctx.lineJoin = 'round';   // ореол вместо shadowBlur
+  ctx.strokeText(MULT_LABELS[mult], 0, 0);
+  ctx.globalAlpha = 1; ctx.fillStyle = col;
+  ctx.fillText(MULT_LABELS[mult], 0, 0);
+  ctx.restore();
+}
+
+function drawIndicator() {
+  const t = TARGETS[target], R = L.indR, x = L.indX, y = L.indY;
+  ctx.fillStyle = 'rgba(8,12,22,0.86)'; ctx.fillRect(0, 0, W, L.top);        // строка с заданием: краски вылетают из-под неё
+  const k = pulseT > 0 ? 1 + 0.18 * Math.sin(Math.PI * (1 - pulseT / 0.25)) : 1;
+  // таймер заказа
+  const frac = clamp(changeT / changeDur, 0, 1), low = frac < 0.3 && state === 'play';
+  ctx.globalAlpha = low ? 0.55 + 0.45 * Math.sin(elapsed * 16) : 0.55;
+  ctx.strokeStyle = low ? '#FF8A94' : NEUTRAL; ctx.lineWidth = Math.max(2.5, R * 0.09);
+  ctx.beginPath(); ctx.arc(x, y, R * 1.35, -Math.PI / 2, -Math.PI / 2 + TAU * frac); ctx.stroke();
+  ctx.globalAlpha = 1;
+  const hs = indHalf * k;
+  ctx.drawImage(indSpr[target], x - hs, y - hs, hs * 2, hs * 2);
+  // кольцо из долей рецепта: пойманная краска закрашивает свою часть
+  const step = TAU / t.parts, gap = t.parts > 1 ? 0.14 : 0;
+  const list = []; for (let c = 0; c < 3; c++) for (let i = 0; i < got[c]; i++) list.push(c);
+  ctx.lineWidth = R * 0.18;
+  for (let i = 0; i < t.parts; i++) {
+    const a0 = -Math.PI / 2 + i * step + gap / 2;
+    ctx.strokeStyle = i < list.length ? PRIMARY[list[i]] : 'rgba(232,236,244,0.22)';
+    ctx.beginPath(); ctx.arc(x, y, R * 1.08, a0, a0 + step - gap); ctx.stroke();
+  }
+  // справа от круга: что сделать и рецепт
+  const tx = x + R * 1.75, cell = L.hint * 1.5;
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = L.fHint; ctx.fillStyle = NEUTRAL;
+  ctx.fillText(t_(t.parts > 1 ? 'MIX {0}' : 'CATCH {0}', t_(t.name)), tx, y - cell * 0.62, W - tx - L.margin);
+  ctx.textAlign = 'center';
+  drawRecipe(t, list, tx + (t.parts * cell + (t.parts - 1) * cell * 0.32) / 2, y - cell * 0.08, cell);
+}
+/* Рецепт виден, пока цвет новый; знакомый собирают по памяти, подсказка приходит на половине времени */
+function drawRecipe(t, list, x, y, s) {
+  const g = s * 0.32, w = t.parts * s + (t.parts - 1) * g;
+  const shown = !memory || changeT < changeDur * 0.5;
+  const rest = []; for (let c = 0; c < 3; c++) for (let i = got[c]; i < t.need[c]; i++) rest.push(c);
+  for (let i = 0; i < t.parts; i++) {
+    const bx = x - w / 2 + i * (s + g), have = i < list.length, c = have ? list[i] : rest[i - list.length];
+    rr(bx, y, s, s, s * 0.24);
+    ctx.globalAlpha = have ? 1 : shown ? 0.42 : 0.16;
+    ctx.fillStyle = have || shown ? PRIMARY[c] : NEUTRAL; ctx.fill();
+    ctx.globalAlpha = have ? 1 : 0.75; ctx.lineWidth = 2; ctx.strokeStyle = have || shown ? PRIMARY[c] : NEUTRAL; ctx.stroke();
+    if (have || shown) { ctx.fillStyle = have ? 'rgba(11,15,26,0.65)' : PRIMARY[c]; symbol(ctx, c, bx + s / 2, y + s * 0.54, s * 0.24); }
+    else { ctx.fillStyle = NEUTRAL; ctx.font = L.fSmall; ctx.textBaseline = 'middle'; ctx.fillText('?', bx + s / 2, y + s * 0.54); }
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawHud() {
+  const pop = scorePopT > 0 ? 1 + 0.25 * Math.sin(Math.PI * (1 - scorePopT / 0.25)) : 1;
+  ctx.save();                                        // счёт — рядом с кнопкой паузы
+  ctx.translate(62, L.row); ctx.scale(pop, pop);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.font = L.fHud; ctx.fillStyle = NEUTRAL;
+  ctx.fillText(scoreStr, 0, 1, W * 0.5 - 70);
+  ctx.restore();
+  const pw = W / art.total;                          // низ строки: сколько частей картины готово
+  ctx.fillStyle = '#4ECDC4';
+  for (let i = 0; i < art.total; i++) { ctx.globalAlpha = i < art.index ? 1 : 0.2; ctx.fillRect(i * pw + 1.5, L.top - 5, pw - 3, 5); }
+  ctx.globalAlpha = 1;
+  drawHpBar(L.row);
+  drawBoosts(L.platY + L.platH / 2 + L.hint * 1.9);
+}
+
+/* Справа под здоровьем: заряженная сила и те, что уже действуют */
+const powerEl = document.getElementById('power');
+let powerShown = null;
+function drawBoosts(y) {
+  const s = state === 'play' ? BOOST.slot : null;    // кнопка силы обновляется, только когда сила меняется
+  if (s !== powerShown) {
+    powerShown = s; powerEl.hidden = !s; showTip(s);
+    if (s) { const k = BOOST.KINDS[s.kind]; powerEl.children[0].textContent = k.icon; powerEl.children[1].textContent = t_(k.name); powerEl.style.setProperty('--hex', s.hex); powerEl.setAttribute('aria-label', t_('Use the power')); }
+  }
+  let i = 0;
+  ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.font = L.fHint; ctx.fillStyle = NEUTRAL;
+  const help = CI.upgrades.active();                // под кистью слева: помощь на эту картину
+  if (help) { ctx.globalAlpha = 0.85; ctx.fillText(help.icon, L.margin, y); i++; }
+  for (const id in BOOST.left) {                     // и какие силы действуют и сколько секунд осталось
+    const t = BOOST.left[id]; if (t <= 0) continue;
+    ctx.globalAlpha = t < 1.5 ? 0.45 + 0.4 * Math.sin(elapsed * 14) : 0.95;
+    ctx.fillText(BOOST.KINDS[id].icon + ' ' + Math.ceil(t), L.margin, y + i * L.hint * 1.5); i++;
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* Полоса здоровья: зелёный → жёлтый → красный по мере убывания */
+let hpColKey = -1, hpColStr = '';
+function hpColor(f) {                              // строка цвета пересчитывается только при изменении HP
+  const key = Math.round(f * 200);
+  if (key === hpColKey) return hpColStr;
+  hpColKey = key;
+  let a, b, t;
+  if (f > 0.5) { a = HP_YELLOW; b = HP_GREEN; t = (f - 0.5) * 2; } else { a = HP_RED; b = HP_YELLOW; t = f * 2; }
+  hpColStr = 'rgb(' + ((a[0] + (b[0] - a[0]) * t) | 0) + ',' + ((a[1] + (b[1] - a[1]) * t) | 0) + ',' + ((a[2] + (b[2] - a[2]) * t) | 0) + ')';
+  return hpColStr;
+}
+function drawHpBar(cy) {
+  const numW = L.hint * 3, bw = L.pw - numW - 10, bx = L.px + numW + 10;
+  const bh = Math.round(clamp(L.small * 0.95, 10, 24)), by = Math.round(cy - bh / 2);
+  const f = clamp(hpShown / HP_MAX, 0, 1);
+  const col = hpColor(f);
+  // подпись
+  ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.font = L.fSmall; ctx.fillStyle = NEUTRAL;
+  // подложка
+  ctx.fillStyle = 'rgba(232,236,244,0.1)';
+  rr(bx, by, bw, bh, bh / 2); ctx.fill();
+  // заполнение
+  if (f > 0.002) {
+    const fw = Math.max(bh, bw * f);
+    ctx.fillStyle = col;
+    ctx.globalAlpha = 0.25;                         // ореол вместо shadowBlur
+    rr(bx - 3, by - 3, fw + 6, bh + 6, bh / 2 + 3); ctx.fill();
+    ctx.globalAlpha = 1;
+    rr(bx, by, fw, bh, bh / 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    rr(bx + bh * 0.4, by + bh * 0.18, Math.max(0, fw - bh * 0.8), bh * 0.24, bh * 0.12); ctx.fill();
+  }
+  // вспышка: красная при ошибке, зелёная при поимке
+  if (hpFlashT > 0) {
+    const a = hpFlashT / 0.25;
+    ctx.strokeStyle = hpFlashGood ? '#5BE37D' : '#FF4D5E';
+    ctx.globalAlpha = a * 0.35; ctx.lineWidth = 9;
+    rr(bx - 2, by - 2, bw + 4, bh + 4, bh / 2 + 2); ctx.stroke();
+    ctx.globalAlpha = a; ctx.lineWidth = 2.5;
+    ctx.strokeStyle = hpFlashGood ? '#9CF5B0' : '#FF8A94';
+    rr(bx - 2, by - 2, bw + 4, bh + 4, bh / 2 + 2); ctx.stroke();
+    ctx.globalAlpha = 1;
+  }
+  // число HP рядом с полосой
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.font = L.fHint;
+  ctx.fillStyle = hpFlashT > 0 ? (hpFlashGood ? '#9CF5B0' : '#FF8A94') : col;
+  ctx.fillText('♥ ' + hpStr, bx - 8, cy + 1);
+}
+
+function lowestTargetBlock() {
+  let best = null;
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    if (b.a && !b.ambient && b.c !== WILD && missing(b.c) > 0 && b.y < L.platY && (!best || b.y > best.y)) best = b;
+  }
+  return best;
+}
+
+/* Надпись поверх картины: тёмная подложка, длинная строка переносится */
+const wrapCache = new Map();
+function sayLines(text, font, max) {
+  const key = font + max + text; let v = wrapCache.get(key); if (v) return v;
+  ctx.font = font; v = []; let line = '';
+  text.split(' ').forEach(w => { const n = line ? line + ' ' + w : w; if (line && ctx.measureText(n).width > max) { v.push(line); line = w; } else line = n; });
+  v.push(line); v.width = Math.max(...v.map(l => ctx.measureText(l).width));
+  if (wrapCache.size > 60) wrapCache.clear(); wrapCache.set(key, v); return v;
+}
+function say(text, y, font, size, color) {           // y — верх надписи; возвращает её низ
+  const a = ctx.globalAlpha, v = sayLines(text, font, W * 0.86), lh = size * 1.3, h = v.length * lh + size * 0.6;
+  ctx.globalAlpha = a * 0.72; ctx.fillStyle = '#080C16'; rr(L.cx - v.width / 2 - size * 0.7, y, v.width + size * 1.4, h, Math.min(h / 2, size)); ctx.fill();
+  ctx.globalAlpha = a; ctx.fillStyle = color || NEUTRAL; ctx.font = font; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  v.forEach((l, i) => ctx.fillText(l, L.cx, y + size * 0.3 + (i + 0.54) * lh));
+  return y + h;
+}
+
+function drawHints() {
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = NEUTRAL;
+  if (hint1A > 0.01) {
+    ctx.globalAlpha = hint1A; say(t_('Slide your finger to move the brush'), L.platY - L.hint * 5, L.fHint, L.hint);
+  }
+  if (hint2A > 0.01) {
+    ctx.globalAlpha = hint2A;
+    const ty = say(t_('Catch this color'), L.top + L.hint * 0.8, L.fHint, L.hint);
+    const tb = lowestTargetBlock();
+    const sx = L.cx, sy = ty + L.hint * 0.4;
+    if (tb && tb.y - L.S * 0.8 > sy + 10) {
+      const ex = tb.x, ey = tb.y - L.S * 0.8;
+      ctx.strokeStyle = TARGETS[target].hex; ctx.lineWidth = 2.5;
+      ctx.setLineDash(DASH); ctx.lineDashOffset = -elapsed * 40;
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.setLineDash(NO_DASH);
+      const a = Math.atan2(ey - sy, ex - sx), hl = L.S * 0.3;
+      ctx.beginPath();
+      ctx.moveTo(ex - Math.cos(a - 0.5) * hl, ey - Math.sin(a - 0.5) * hl);
+      ctx.lineTo(ex, ey);
+      ctx.lineTo(ex - Math.cos(a + 0.5) * hl, ey - Math.sin(a + 0.5) * hl);
+      ctx.stroke();
+    }
+  }
+  if (hintMixT > 0 && hint3T <= 0) {
+    ctx.globalAlpha = Math.min(1, hintMixT / 0.3); say(hintMix, L.top + L.hint * 0.8, L.fHint, L.hint);
+  }
+  if (hint3T > 0) {
+    ctx.globalAlpha = Math.min(1, hint3T / 0.2); say(hint3Text, H * 0.44, L.fBig, L.hint * 1.4, '#FF8A94');
+  }
+  ctx.globalAlpha = 1;
+}
+
+/* Картина — фон всего поля: во время игры она приглушена и едет туда, где ложится краска, а готовая видна целиком, в раме */
+let artMode = '';
+function showArt() {
+  if (artShown !== art) { artShown = art; artEl.textContent = ''; artEl.appendChild(art.frameCv); artEl.appendChild(art.cv); artMode = ''; }
+  const mode = state === 'play' || state === 'dying' ? 'field' : state, cover = mode === 'field' || mode === 'menu';
+  const key = mode + art.ratio.toFixed(3) + (cover ? Math.round(art.focus * 24) : ''); if (artMode === key) return;
+  artEl.style.transition = artMode ? '' : 'none';      // первая расстановка и смена картины — без полёта
+  artMode = key;
+  const fw = art.frameCv.width, iw = fw - art.pad * 2, ih = art.frameCv.height - art.pad * 2;
+  let x, y, w, h;
+  if (cover) {
+    const k = Math.max(H / ih, W / iw), pw = iw * k; w = fw * k; h = art.frameCv.height * k;
+    x = clamp(W / 2 - art.focus * pw, W - pw, 0) - art.pad * k; y = (H - ih * k) / 2 - art.pad * k;
+  } else {
+    let box = [W * 0.03, H * 0.04, W * 0.94, H * 0.92];
+    if (mode === 'pick') { const a = document.getElementById('pickStars').getBoundingClientRect().bottom + 8, b = document.getElementById('pickInfo').getBoundingClientRect(); box = [W * 0.05, a, W * 0.9, Math.max(90, b.top + parseFloat(getComputedStyle(document.getElementById('pickInfo')).paddingTop) - a - 8)]; }
+    w = Math.min(box[2], box[3] * art.ratio); h = w / art.ratio; x = box[0] + (box[2] - w) / 2; y = box[1] + (box[3] - h) / 2;
+  }
+  const st = artEl.style; st.left = x + 'px'; st.top = y + 'px'; st.width = w + 'px'; st.height = h + 'px'; st.opacity = mode === 'over' ? 0 : mode === 'menu' ? 0.6 : mode === 'field' ? 0.5 : 1;
+  panelEl.hidden = true;
+  const a = art.cv.style, q = art.pad / fw * 100, v = art.pad / art.frameCv.height * 100;
+  a.left = q + '%'; a.top = v + '%'; a.right = a.bottom = 'auto'; a.width = 100 - q * 2 + '%'; a.height = 100 - v * 2 + '%';
+}
+
+function render() {
+  ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+  ctx.clearRect(0, 0, W, H);
+  showArt();
+  const inGame = state !== 'menu' && state !== 'reveal' && state !== 'pick';
+
+  for (let i = 0; i < blocks.length; i++) { const b = blocks[i]; if (b.a) drawBlock(b, b.ambient ? 0.3 : 1); }
+  ctx.globalAlpha = 1;
+
+  for (let i = 0; i < rings.length; i++) {
+    const r = rings[i]; if (!r.a) continue;
+    const p = 1 - r.t / r.max;
+    ctx.globalAlpha = (1 - p) * 0.9; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(r.x, r.y, L.S * (0.35 + 0.9 * p), 0, TAU); ctx.stroke();
+  }
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i]; if (!p.a) continue;
+    const a = p.t / p.max;
+    ctx.globalAlpha = a; ctx.fillStyle = p.col;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (0.5 + 0.5 * a), 0, TAU); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  if (inGame) {
+    if (state === 'play') drawGhosts();
+    if (state !== 'over') drawPlatform();
+    drawDrips();
+    if (state === 'dying' || state === 'over') drawMelt();
+    drawMultiplier();
+    ctx.font = L.fFloat; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = NEUTRAL;
+    for (let i = 0; i < floats.length; i++) {
+      const f = floats[i]; if (!f.a) continue;
+      ctx.globalAlpha = Math.min(1, f.t / f.max * 1.5); ctx.fillText(f.s, f.x, f.y);
+    }
+    ctx.globalAlpha = 1;
+    drawIndicator();
+    drawHud();
+    drawHints();
+  }
+
+  if (redT > 0) {                                  // красные края экрана
+    ctx.globalAlpha = Math.min(1, redT / 0.3); ctx.fillStyle = vignette; ctx.fillRect(0, 0, W, H);
+    ctx.globalAlpha = 1;
+  }
+  if (toastT > 0) { ctx.globalAlpha = Math.min(1, toastT / 0.3); say(toastText, L.top + L.hint * 4.6, L.fHint, L.hint); }   // ниже подсказки рецепта
+  ctx.globalAlpha = 1;
+  drawFps();
+}
+
+/* ================== ВВОД ================== */
+/* Палец ведёт кисть из любого места поля; у краёв ход чуть больше, чтобы не тянуться к самой кромке */
+let dragId = null;
+const brushTo = e => { targetX = e.pointerType === 'mouse' ? e.clientX : W / 2 + (e.clientX - W / 2) * 1.15; moved = true; };
+window.addEventListener('pointerdown', (e) => {
+  unlockAudio();
+  if (state !== 'play' || paused || e.target.closest('button')) return;
+  if (e.pointerType === 'mouse') { fireBoost(); return; }
+  dragId = e.pointerId; brushTo(e);
+}, true);
+window.addEventListener('pointermove', (e) => {
+  if (state === 'play' && !paused && (e.pointerType === 'mouse' || e.pointerId === dragId)) brushTo(e);
+}, { passive: true });
+['pointerup', 'pointercancel'].forEach(n => window.addEventListener(n, e => { unlockAudio(); if (e.pointerId === dragId) dragId = null; }));
+powerEl.addEventListener('pointerdown', e => { e.preventDefault(); fireBoost(); });
+window.addEventListener('keydown', (e) => {
+  unlockAudio();
+  const c = e.code;
+  if (c === 'KeyM') { if (!e.repeat) toggleMute(); return; }
+  // диагностика на F: клавиша D уже занята движением вправо
+  if (c === 'KeyF') { if (!e.repeat) { showFps = !showFps; store.set(FPS_KEY, showFps ? '1' : '0'); } return; }
+  if (c === 'Escape' && state === 'play' && !learning && !CI.guide.isOpen) { if (!e.repeat) { if (paused) showMuseum(); else setPaused(true); } return; }
+  const wasPaused = paused;
+  if (CI.guide.isOpen) { if (c === 'Escape') CI.guide.close(); return; }
+  if (learning) { if (c === 'Space' || c === 'Enter') { e.preventDefault(); endLearn(); } return; }
+  if (paused) { if (c !== 'Space' && c !== 'Enter') return; setPaused(false); e.preventDefault(); return; }
+  if (state === 'pick' && !e.repeat && /^(Digit|Numpad)[1-4]$/.test(c)) { const b = c.slice(-1) === '4' ? document.getElementById('noHelp') : cardsEl.children[+c.slice(-1) - 1]; if (b && !b.hidden) b.click(); return; }
+  if (c === 'ArrowLeft' || c === 'KeyA') { keyL = true; e.preventDefault(); }
+  else if (c === 'ArrowRight' || c === 'KeyD') { keyR = true; e.preventDefault(); }
+  else if (c === 'Enter' || c === 'NumpadEnter' || c === 'Space') {
+    if (state !== 'play' && document.activeElement instanceof HTMLButtonElement) return;    // выбранная кнопка сработает сама
+    e.preventDefault();
+    if (!e.repeat && c === 'Space' && !wasPaused) fireBoost();
+    if (!e.repeat && state === 'menu') startGame();
+    if (!e.repeat && state === 'over' && overReadyT <= 0) startAt(hallNo, artNo);
+  }
+});
+window.addEventListener('keyup', (e) => {
+  const c = e.code;
+  if (c === 'ArrowLeft' || c === 'KeyA') keyL = false;
+  else if (c === 'ArrowRight' || c === 'KeyD') keyR = false;
+});
+window.addEventListener('blur', () => { keyL = keyR = false; });
+document.addEventListener('visibilitychange', () => { if (document.hidden && state === 'play') setPaused(true); });
+window.addEventListener('resize', resize);
+window.addEventListener('contextmenu', (e) => { if (state === 'play') e.preventDefault(); });
+document.getElementById('pauseBtn').addEventListener('click', () => setPaused(true));
+document.getElementById('goOn').addEventListener('click', () => setPaused(false));
+document.getElementById('museumRest').addEventListener('click', showMuseum);
+[['guideBtn', 'rules'], ['guideRest', 'rules'], ['pickHelp', 'help']].forEach(([id, tab]) => document.getElementById(id).addEventListener('click', () => CI.guide.open(tab)));
+document.getElementById('learnGo').addEventListener('click', endLearn);
+soundBtn.addEventListener('click', () => { toggleMute(); soundLabel(); });
+CI.telegram.onSafe(resize);
+window.matchMedia('(orientation: landscape) and (max-height: 480px)').addEventListener('change', e => { if (e.matches) setPaused(true); });   // телефон лёг набок — пауза
+playBtn.addEventListener('click', startGame);
+/* Картина на память: с компьютера — файлом, внутри игрового сайта — копией в буфер обмена */
+const EMBEDDED = window.self !== window.top;
+function keepPicture(btn, pic) {
+  if (!EMBEDDED) { pic.save(); return; }
+  const say = s => { btn.textContent = t_(s); clearTimeout(btn.backT); btn.backT = setTimeout(() => { btn.textContent = t_(btn.dataset.en); }, 1800); };
+  try { pic.copy().then(() => say('COPIED! PASTE WITH CTRL+V'), () => say('COULD NOT COPY')); } catch (e) { say('COULD NOT COPY'); }
+}
+[['savePick', () => art], ['saveOver', () => showpiece]].forEach(([id, pic]) => {
+  const b = document.getElementById(id);
+  if (EMBEDDED) b.textContent = 'COPY PICTURE';      // до первого перевода страницы: это ключ надписи
+  b.addEventListener('click', () => keepPicture(b, pic()));
+});
+againBtn.addEventListener('click', () => { if (state === 'over') startAt(hallNo, artNo); });
+langsEl.addEventListener('click', e => { const l = e.target.dataset.lang; if (l) { CI.words.set(l); showMuseum(); } });
+document.getElementById('plain').addEventListener('click', () => { if (state === 'over') startAt(hallNo, artNo, true); });
+document.getElementById('noHelp').addEventListener('click', () => choose(''));
+document.getElementById('museumPick').addEventListener('click', () => { if (state === 'pick') showMuseum(); });
+document.getElementById('museumOver').addEventListener('click', () => { if (state === 'over') showMuseum(); });
+
+/* ================== ЦИКЛ ================== */
+let last = performance.now();
+// отладочный счётчик FPS (клавиша F); строка обновляется 2 раза в секунду, чтобы не создавать её каждый кадр
+let showFps = store.get(FPS_KEY) === '1', fpsLow = 0;
+/* ---- Диагностика: всё в типизированных массивах фиксированного размера, без аллокаций в кадре ---- */
+const frameRing = new Float64Array(60);    // длительности последних 60 кадров (мс) — для среднего FPS
+let frameRingI = 0, frameRingN = 0, frameRingSum = 0;
+const maxBuckets = new Float64Array(5);    // максимум кадра по секундам, 5 секунд
+const workBuckets = new Float64Array(5);   // максимум времени нашего кода (update + render) по секундам
+let bucketI = 0, bucketT = 0, skipSpike = true, diagT = 0;
+let diagLine1 = 'FPS —', diagLine2 = '', diagMax = 0;
+document.addEventListener('visibilitychange', () => { skipSpike = true; });   // пауза вкладки — не спайк
+
+function frame(now) {
+  const ms = now - last; last = now;
+  let dt = ms / 1000;
+  if (dt < 0) dt = 0;
+  if (skipSpike) skipSpike = false;
+  else {
+    frameRingSum += ms - frameRing[frameRingI];
+    frameRing[frameRingI] = ms; frameRingI = (frameRingI + 1) % 60;
+    if (frameRingN < 60) frameRingN++;
+    if (ms > maxBuckets[bucketI]) maxBuckets[bucketI] = ms;
+  }
+  bucketT += dt;
+  if (bucketT >= 1) { bucketT = 0; bucketI = (bucketI + 1) % 5; maxBuckets[bucketI] = 0; workBuckets[bucketI] = 0; }
+  if (dt > 0.05) dt = 0.05;
+  const t0 = performance.now();
+  update(dt);
+  render();
+  const work = performance.now() - t0;
+  if (work > workBuckets[bucketI]) workBuckets[bucketI] = work;
+  diagT += dt;
+  if (diagT >= 0.5) { diagT = 0; updateDiag(); }   // строки обновляются 2 раза в секунду, не каждый кадр
+  requestAnimationFrame(frame);
+}
+function updateDiag() {
+  let mx = 0, wk = 0;
+  for (let i = 0; i < 5; i++) { if (maxBuckets[i] > mx) mx = maxBuckets[i]; if (workBuckets[i] > wk) wk = workBuckets[i]; }
+  const fps = frameRingN && frameRingSum > 0 ? Math.round(1000 * frameRingN / frameRingSum) : 0;
+  fpsLow = fps; diagMax = mx;
+  diagLine1 = 'FPS ' + fps + ' (60 frames) · max frame ' + Math.round(mx) + ' ms (5 s)';
+  diagLine2 = 'particles ' + activeParts() + '/' + MAX_PARTS + ' · audio nodes ' + audioNodes + ' · code ≤ ' + wk.toFixed(1) + ' ms';
+}
+function drawFps() {
+  if (!showFps) return;
+  ctx.font = L.fSmall; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+  ctx.globalAlpha = 0.6;
+  ctx.fillStyle = diagMax > 50 ? '#FF8A94' : fpsLow >= 55 ? '#9CF5B0' : fpsLow >= 40 ? '#FFD23F' : '#FF8A94';
+  ctx.fillText(diagLine1, 10, H - 6 - L.small * 1.35);
+  ctx.fillStyle = NEUTRAL;
+  ctx.fillText(diagLine2, 10, H - 6);
+  ctx.globalAlpha = 1;
+}
+/* Кнопка «Назад» Android: приложение вызывает window.CI_back(). false — игра уже в меню, приложение можно закрыть */
+window.CI_back = () => {
+  if (CI.guide.isOpen) { CI.guide.close(); return true; }
+  if (state === 'menu') return false;
+  if (learning || state === 'dying' || state === 'reveal') return true;       // короткие заставки: дождаться
+  if (state === 'play') { if (paused) showMuseum(); else setPaused(true); return true; }
+  showMuseum(); return true;                                                 // выбор карточки или конец игры — в меню
+};
+CI.words.page();
+showMuseum();
+resize();
+requestAnimationFrame((t) => { last = t; frame(t); });
+})();
+</script>
+</body>
+</html>
